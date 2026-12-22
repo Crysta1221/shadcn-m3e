@@ -216,7 +216,7 @@ export const forms: DocEntry[] = [
     spec: "https://m3.material.io/components/text-fields/overview",
     imports: [{ from: "text-field", names: ["TextField"] }],
     notes: [
-      "The label floats while the field is focused or holds a value. Text fields are 56dp tall with extra-small corners.",
+      "The label floats while the field is focused or holds a value. Baseline fields keep their original corners. Expressive fields float the label inside both variants.",
     ],
     props: [
       {
@@ -227,6 +227,18 @@ export const forms: DocEntry[] = [
             default: '"outlined"',
             description:
               "Outlined draws a notch for the label; filled uses a container and an indicator.",
+          },
+          {
+            name: "expressive",
+            type: "boolean",
+            default: "false",
+            description: "Use rounded corners and an inset floating label.",
+          },
+          {
+            name: "connected",
+            type: '"first" | "middle" | "last"',
+            description:
+              "Enables expressive styling and rounds the outer corners of a vertical group.",
           },
           { name: "label", type: "ReactNode", description: "Floating label." },
           {
