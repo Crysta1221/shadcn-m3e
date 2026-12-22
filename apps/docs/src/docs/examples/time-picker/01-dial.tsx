@@ -9,7 +9,11 @@ export const meta = {
 export default function Demo() {
   return (
     <>
-      <TimePicker className="p-2" onCancel={() => {}} onConfirm={() => {}} />
+      <TimePicker
+        className="p-2 max-sm:px-1"
+        onCancel={() => {}}
+        onConfirm={() => {}}
+      />
       <TimePicker
         className="p-2"
         hour24

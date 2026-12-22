@@ -1502,6 +1502,23 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
       }
     ]
   },
+  "scroll-field": {
+    "title": "Scroll Field",
+    "type": "registry:ui",
+    "dependencies": [],
+    "registryDependencies": [
+      "cn",
+      "ripple",
+      "styles"
+    ],
+    "icons": [],
+    "files": [
+      {
+        "path": "src/components/m3e/scroll-field.tsx",
+        "target": "@components/m3e/scroll-field.tsx"
+      }
+    ]
+  },
   "search": {
     "title": "Search",
     "type": "registry:ui",
@@ -1886,6 +1903,8 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
       "button",
       "cn",
       "icon",
+      "ripple",
+      "scroll-field",
       "styles"
     ],
     "icons": [
@@ -1896,6 +1915,10 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
       {
         "name": "schedule",
         "glyph": "schedule-outline-rounded"
+      },
+      {
+        "name": "unfold_more",
+        "glyph": "unfold-more-outline-rounded"
       }
     ],
     "files": [
@@ -2119,6 +2142,7 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
       "resizable",
       "ripple",
       "scroll-area",
+      "scroll-field",
       "search",
       "select",
       "separator",

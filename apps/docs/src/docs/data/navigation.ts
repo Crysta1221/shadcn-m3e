@@ -589,13 +589,80 @@ export const navigation: DocEntry[] = [
     ],
   },
   {
+    slug: "scroll-field",
+    name: "Scroll field",
+    category: "Pickers",
+    icon: "unfold_more",
+    origin: "m3e",
+    description:
+      "Select a whole number by scrolling, tapping a neighboring value or typing directly.",
+    spec: "https://m3.material.io/components/scroll-fields/overview",
+    imports: [{ from: "scroll-field", names: ["ScrollField"] }],
+    notes: [
+      "Use the arrow keys to step, Home and End to reach the limits, and Enter to edit. Press Escape to cancel an edit.",
+    ],
+    props: [
+      {
+        rows: [
+          {
+            name: "label",
+            type: "string",
+            description: "Accessible name for the field.",
+          },
+          {
+            name: "value / defaultValue",
+            type: "number",
+            description:
+              "Controlled or initial value. Defaults to the minimum.",
+          },
+          {
+            name: "onValueChange",
+            type: "(value: number) => void",
+            description: "Called when the selected value changes.",
+          },
+          {
+            name: "min / max / step",
+            type: "number",
+            default: "0 / 59 / 1",
+            description:
+              "Inclusive integer bounds and positive interval. Use short ranges for quick selection.",
+          },
+          {
+            name: "size",
+            type: '"sm" | "md" | "lg"',
+            default: '"sm"',
+            description: "Minimum width for two, three or four digits.",
+          },
+          {
+            name: "digits",
+            type: "number",
+            default: "1",
+            description: "Pad with leading zeros.",
+          },
+          {
+            name: "loop",
+            type: "boolean",
+            default: "false",
+            description: "Wrap at either end of the range.",
+          },
+          {
+            name: "disabled",
+            type: "boolean",
+            default: "false",
+            description: "Prevent interaction.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     slug: "time-picker",
     name: "Time picker",
     category: "Pickers",
     icon: "schedule",
     origin: "m3e",
     description:
-      "Pick a time on a dial or by typing. Choosing the hour moves on to the minutes; the handle takes the short way round.",
+      "Pick a time by scrolling, using a dial or typing. Choosing the hour moves on to the minutes; the handle takes the short way round.",
     spec: "https://m3.material.io/components/time-pickers/overview",
     imports: [{ from: "time-picker", names: ["TimePicker"] }],
     props: [
@@ -619,10 +686,22 @@ export const navigation: DocEntry[] = [
               "24-hour dial (inner ring for 13–00) instead of AM/PM.",
           },
           {
-            name: "mode / onModeChange",
-            type: '"dial" | "input"',
+            name: "inline",
+            type: "boolean",
+            description:
+              "Remove the dialog surface and place the keyboard switch next to the scroll fields.",
+          },
+          {
+            name: "mode / defaultMode",
+            type: '"dial" | "input" | "scroll"',
             default: '"dial"',
-            description: "Dial or keyboard entry.",
+            description: "Controlled or initial picker mode.",
+          },
+          {
+            name: "onModeChange",
+            type: "(mode) => void",
+            description:
+              "Called when switching between the visual picker and keyboard entry.",
           },
           {
             name: "onCancel / onConfirm",
