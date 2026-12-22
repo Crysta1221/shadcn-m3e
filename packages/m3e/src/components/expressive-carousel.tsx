@@ -22,26 +22,6 @@ type Variant = "multi-browse" | "hero" | "uncontained" | "full-screen"
 const SMALL = 56
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
-/** width of the item `d` steps ahead of the scroll position */
-function widthAt(
-  d: number,
-  {
-    large,
-    medium,
-    small,
-    big,
-  }: { large: number; medium: number; small: number; big: number }
-) {
-  if (d <= -2) return 0
-  if (d < -1) return lerp(0, small, d + 2)
-  if (d < 0) return lerp(small, large, d + 1)
-  if (d < big - 1) return large
-  if (d < big) return lerp(large, medium, d - (big - 1))
-  if (d < big + 1) return lerp(medium, small, d - big)
-  if (d < big + 2) return lerp(small, 0, d - (big + 1))
-  return 0
-}
-
 type CarouselProps = React.ComponentProps<"div"> & {
   variant?: Variant
   /** preferred width of a large item, in px */
@@ -78,42 +58,73 @@ function ExpressiveCarousel({
 
   // keylines
   const geo = React.useMemo(() => {
-    if (variant === "uncontained" || width === 0) return null
-    if (variant === "hero") {
-      const large = Math.max(SMALL, width - SMALL - gap)
+    if (variant === "uncontained" || variant === "full-screen" || width === 0)
+      return null
+    if (variant === "hero" || width < 3 * SMALL + 2 * gap) {
+      const large = count < 2 ? width : Math.max(1, width - SMALL - gap)
       return { big: 1, large, medium: SMALL, small: SMALL }
     }
     const big = Math.max(
       1,
-      Math.floor((width - 1.5 * SMALL - gap) / (itemWidth + gap))
+      Math.floor((width - 1.5 * SMALL - gap) / Math.max(1, itemWidth + gap))
     )
+    if (count > 0 && count <= big + 1) {
+      const large = (width - (count - 1) * gap) / count
+      return { big: count, large, medium: SMALL, small: SMALL }
+    }
     const large = (width - 1.5 * SMALL - (big + 1) * gap) / (big + 0.5)
     return { big, large, medium: (large + SMALL) / 2, small: SMALL }
-  }, [variant, width, itemWidth, gap])
+  }, [variant, width, itemWidth, gap, count])
 
   const step = geo ? geo.large + gap : itemWidth + gap
-  const maxIndex = geo
-    ? Math.max(0, count - geo.big - (variant === "hero" ? 1 : 2))
-    : 0
-
+  // As in Compose carousel Strategy, move the focal range all the way
+  // to the last item. A trailing preview must also be reachable at full size.
+  const maxIndex = geo ? Math.max(0, count - geo.big) : 0
   const layout = React.useCallback(
     (scrollLeft: number) => {
-      if (!geo) return
-      const s = step ? scrollLeft / step : 0
+      if (!geo || step <= 0) return
+      const raw = scrollLeft / step
+      const position = Math.max(
+        0,
+        Math.min(
+          maxIndex,
+          Math.abs(scrollLeft - Math.round(raw) * step) < 1
+            ? Math.round(raw)
+            : raw
+        )
+      )
+      const from = Math.floor(position)
+      const to = Math.min(maxIndex, from + 1)
+      const widthAt = (i: number, first: number) => {
+        if (i >= first && i < first + geo.big) return geo.large
+        const before = i < first
+        const distance = before ? first - i : i - first - geo.big + 1
+        const edge = before ? first === maxIndex : first === 0
+        if (distance === 1) {
+          if (geo.medium === geo.small && first > 0 && first < maxIndex)
+            return Math.max(0, (geo.small - gap) / 2)
+          return edge || !before ? geo.medium : geo.small
+        }
+        if (distance === 2 && edge && geo.medium !== geo.small) return geo.small
+        return 0
+      }
       let x = 0
       for (let i = 0; i < count; i++) {
         const node = nodes.current[i]
         if (!node) continue
-        const w = widthAt(i - s, geo)
+        const a = widthAt(i, from)
+        const b = widthAt(i, to)
+        const w = lerp(a, b, position - from)
         node.style.width = `${w}px`
         node.style.transform = `translateX(${x}px)`
         node.style.visibility = w < 1 ? "hidden" : "visible"
         node.dataset.size =
           w >= geo.large - 1 ? "large" : w > geo.small + 1 ? "medium" : "small"
-        if (w >= 1) x += w + gap
+        // Interpolate the gaps too, so entering items don't shift the row.
+        x += w + lerp(a ? gap : 0, b ? gap : 0, position - from)
       }
     },
-    [geo, step, count, gap]
+    [geo, step, count, gap, maxIndex]
   )
 
   const scrollerRef = React.useRef<HTMLDivElement>(null)
@@ -211,7 +222,7 @@ function ExpressiveCarousel({
         </div>
         {/* the items stay put while the scroller moves under them */}
         <div
-          className="sticky left-0 [grid-area:1/1]"
+          className="sticky left-0 overflow-clip [grid-area:1/1]"
           style={{ width, height }}
         >
           {items.map((child, i) => (
