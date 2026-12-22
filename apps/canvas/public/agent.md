@@ -1,8 +1,8 @@
-# M3E Canvas: sketches from an AI agent (beta)
+# M3E Canvas: sketches from an AI agent
 
-M3E Canvas (https://m3e-canvas.crystaworld.dev/) is a browser editor for Material 3 Expressive screens. A design is one JSON document. You, the agent, write that document and hand it back; the person opens it on their canvas, refines it, and turns it into a prompt for a coding tool.
+M3E Canvas (https://canvas.shadcn-m3e.crystaworld.dev/) is a browser editor for Material 3 Expressive screens. A design is one JSON document. You, the agent, write that document and hand it back; the person opens it on their canvas, refines it, and turns it into a prompt for a coding tool.
 
-This format is in beta. Fields may be added; existing ones keep their meaning.
+Fields may be added; existing ones keep their meaning.
 
 ## What to deliver
 
@@ -18,7 +18,7 @@ To make the link:
 import { readFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 const json = readFileSync(process.argv[2], "utf8");
-console.log("https://m3e-canvas.crystaworld.dev/#docz=" + deflateRawSync(json).toString("base64url"));
+console.log("https://canvas.shadcn-m3e.crystaworld.dev/#docz=" + deflateRawSync(json).toString("base64url"));
 ```
 
 ```python
@@ -27,10 +27,10 @@ import sys, zlib, base64
 data = open(sys.argv[1], "rb").read()
 c = zlib.compressobj(9, zlib.DEFLATED, -15)          # raw deflate, no header
 raw = c.compress(data) + c.flush()
-print("https://m3e-canvas.crystaworld.dev/#docz=" + base64.urlsafe_b64encode(raw).decode().rstrip("="))
+print("https://canvas.shadcn-m3e.crystaworld.dev/#docz=" + base64.urlsafe_b64encode(raw).decode().rstrip("="))
 ```
 
-The link is long (a few thousand characters for a few screens). That is expected; it carries the whole design and nothing is stored anywhere. If you fetched this guide from a different address than `https://m3e-canvas.crystaworld.dev/agent.md`, build the link on that address instead (the app lives next to its guide).
+The link is long (a few thousand characters for a few screens). That is expected; it carries the whole design and nothing is stored anywhere. If you fetched this guide from a different address than `https://canvas.shadcn-m3e.crystaworld.dev/agent.md`, build the link on that address instead (the app lives next to its guide).
 
 Keep the document under about 100 KB. An `image` part may carry `"src": "https://…"` pointing at a picture on the web; do not embed image data.
 
@@ -99,8 +99,8 @@ Sizes are in dp; `size` is the width unless noted. Content width inside the phon
 
 | kind | what it is | useful fields | default size |
 |---|---|---|---|
-| `topAppBar` | top app bar | `label` title, `icon` leading, `icon2` trailing, `actions` with keys `icon` / `icon2` | 412 × 88, at the top |
-| `bottomNav` | navigation bar | `tabs` (3–5 of `{icon,label}`), `selected` index, `actions` with keys `tab:0`… | 412 × 104, at the bottom |
+| `topAppBar` | top app bar | `label` title, `icon` leading, `icon2` trailing, `actions` with keys `icon` / `icon2`, `hideOnScroll` | 412 × 88, at the top |
+| `bottomNav` | navigation bar | `tabs` (3–5 of `{icon,label}`), `selected` index, `actions` with keys `tab:0`…, `hideOnScroll` | 412 × 104, at the bottom |
 | `navRail` | navigation rail (desktop) | `tabs`, `selected`, `railExpanded` false / true for M3 Expressive collapsed / expanded, `railModal` for modal expansion, `size2` height | 96 collapsed / 220 expanded; omit both rail fields for the original 80-wide rail |
 | `tabs` | tab row | `tabs` (any count; six or more scroll horizontally), `selected` | 412 × 48 |
 | `searchBar` | search bar | `label` placeholder, `icon2` trailing | 380 × 56 |
@@ -135,6 +135,8 @@ Sizes are in dp; `size` is the width unless noted. Content width inside the phon
 
 For `navRail`, `railExpanded` is the initial state; the preview's menu button toggles it. With `railModal: true`, an expanded rail covers the content with a scrim while the body keeps a 96dp navigation slot. Otherwise, reserve the rail's current width beside the content. Keep `tabs`, `selected`, and `actions` on the same item in either state.
 Modal presentation requires the rail to be the only item in its group. The editor collapses modal rails and switches them to standard presentation when they are grouped with other items, including imported mixed groups. Ungroup the rail before enabling modal presentation again. The editor controls are desktop-only.
+
+A `bottomNav` with `"hideOnScroll": true` slides below the screen when the body scrolls down, stays hidden at rest, and comes back on any upward scroll; a FAB floating above it moves down with it. It stays shown at the top of the body and while one of its destinations has keyboard focus, and slides over 200 ms (no animation when reduced motion is preferred). Set the frame's `length` greater than its height. Omit the field, or set it to `false`, to keep the bar visible. A `topAppBar` takes the same field and slides up off the screen instead. Navigation rails do not hide on scroll.
 
 An `extendedFab` with an `icon` and `"collapseOnScroll": true` transforms into an icon-only standard FAB when the body scrolls down and stays that way after scrolling stops; scrolling up expands it back to the extended FAB. This requires a vertically scrollable screen: set that frame's `length` greater than its height. Keep the FAB's right edge fixed while it retracts toward the right. Omit the field, or set it to `false`, when the extended FAB should remain extended.
 

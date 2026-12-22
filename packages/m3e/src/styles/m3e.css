@@ -889,6 +889,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Both chase animations end offscreen. Leave one visible segment for
+     indeterminate progress in both HTML and SVG tracks. */
+  .m3-progress-bar-1,
+  .m3-progress-bar-2 {
+    animation: none;
+    left: 30%;
+    x: 30%;
+    width: 40%;
+  }
+  .m3-progress-bar-2 {
+    display: none;
+  }
   *,
   *::before,
   *::after {

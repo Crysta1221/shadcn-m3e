@@ -2,7 +2,7 @@
 export { SITE_ORIGIN } from "./origin"
 
 /**
- * Where the Playground (apps/canvas, a static Next.js export) is hosted. Set
+ * Where the Playground (apps/canvas, a Vite+ SPA) is hosted. Set
  * VITE_PLAYGROUND_URL to point the site somewhere else.
  */
 export const PLAYGROUND_ORIGIN: string =

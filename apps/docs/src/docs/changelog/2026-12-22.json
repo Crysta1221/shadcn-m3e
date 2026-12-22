@@ -1,0 +1,34 @@
+{
+  "title": "Scroll fields and Playground projects",
+  "icon": "unfold_more",
+  "items": [
+    {
+      "type": "feat",
+      "text": "Scroll fields and a scrolling time picker"
+    },
+    { "type": "feat", "text": "Expressive chips and connected text fields" },
+    {
+      "type": "feat",
+      "text": "Playground projects and backups"
+    },
+    {
+      "type": "feat",
+      "text": "Bars that hide on scroll in the Playground"
+    },
+    { "type": "feat", "text": "The Playground opens in a new tab" },
+    { "type": "fix", "text": "Docs search prefers whole words in page titles" },
+    {
+      "type": "fix",
+      "text": "Wavy progress indicators leave a gap between the wave and the track"
+    },
+    { "type": "fix", "text": "The last carousel item scrolls fully into view" },
+    {
+      "type": "fix",
+      "text": "Docs navigation and code examples fit narrow screens"
+    },
+    {
+      "type": "chore",
+      "text": "React, Tailwind CSS and other dependency updates"
+    }
+  ]
+}

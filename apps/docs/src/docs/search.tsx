@@ -118,20 +118,43 @@ function DocsSearchProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+const normalize = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, " ")
+
+// Prefer whole words in the visible title. Fall back to word prefixes
+// while typing, so "scroll" excludes "scroller" but "scroll f" still works.
+function searchDocs(query: string) {
+  const q = normalize(query)
+  const terms = q.split(" ")
+  const matches = (title: string, slug: string, exact: boolean) => {
+    const words = normalize(title + " " + slug).split(" ")
+    return terms.every((term) =>
+      words.some((word) => (exact ? word === term : word.startsWith(term)))
+    )
+  }
+  const find = (exact: boolean) => ({
+    comps: DOCS.filter((d) => matches(d.name, d.slug, exact)),
+    pages: GUIDE_PAGES.filter((p) => matches(p.title, p.slug, exact)),
+    site: PAGES.filter((p) => matches(p.title, p.to, exact)),
+  })
+  if (!q) return { comps: DOCS, pages: GUIDE_PAGES, site: PAGES }
+  const hits = find(true)
+  if (hits.comps.length || hits.pages.length || hits.site.length) return hits
+  const partial = find(false)
+  if (!partial.comps.length) {
+    partial.comps = DOCS.filter((d) => normalize(d.category) === q)
+  }
+  return partial
+}
+
 function DocsSearchBar({ className }: { className?: string }) {
   const { value, setValue, open, setOpen, goComponent, goGuide, goPage } =
     useDocsSearch()
-  const q = value.trim().toLowerCase()
-  const match = (texts: string[]) =>
-    texts.some((t) => t.toLowerCase().includes(q))
-
-  const comps = q
-    ? DOCS.filter((d) => match([d.name, d.slug, d.category, d.description]))
-    : []
-  const pages = q
-    ? GUIDE_PAGES.filter((p) => match([p.title, p.slug, p.description]))
-    : []
-  const site = q ? PAGES.filter((p) => match([p.title, p.to])) : []
+  const q = value.trim()
+  const { comps, pages, site } = searchDocs(q)
 
   return (
     <div className={className}>
@@ -213,6 +236,7 @@ function DocsCommand() {
   const { commandOpen, setCommandOpen, goComponent, goGuide, goPage } =
     useDocsSearch()
   const [query, setQuery] = React.useState("")
+  const { comps, pages, site } = searchDocs(query)
 
   React.useEffect(() => {
     if (!commandOpen) return undefined
@@ -235,7 +259,7 @@ function DocsCommand() {
       title="Search docs"
       description="Search components, guides and pages"
     >
-      <Command>
+      <Command shouldFilter={false}>
         <CommandInput
           placeholder="Search docs"
           value={query}
@@ -243,45 +267,51 @@ function DocsCommand() {
         />
         <CommandList>
           <CommandEmpty>No results for “{query.trim()}”</CommandEmpty>
-          <CommandGroup heading="Components">
-            {DOCS.map((d) => (
-              <CommandItem
-                key={d.slug}
-                value={`${d.name} ${d.slug} ${d.category} ${d.description}`}
-                onSelect={() => goComponent(d.slug)}
-              >
-                <Icon name={d.icon} size={20} />
-                <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                <span className="text-label-medium text-on-surface-variant">
-                  {d.category}
-                </span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading="Docs">
-            {GUIDE_PAGES.map((p) => (
-              <CommandItem
-                key={p.slug}
-                value={`${p.title} ${p.slug} ${p.description}`}
-                onSelect={() => goGuide(p.slug)}
-              >
-                <Icon name={p.icon} size={20} />
-                <span className="min-w-0 flex-1 truncate">{p.title}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading="Pages">
-            {PAGES.map((p) => (
-              <CommandItem
-                key={p.to}
-                value={`${p.title} ${p.to}`}
-                onSelect={() => goPage(p.to)}
-              >
-                <Icon name={p.icon} size={20} />
-                <span className="min-w-0 flex-1 truncate">{p.title}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          {comps.length > 0 && (
+            <CommandGroup heading="Components">
+              {comps.map((d) => (
+                <CommandItem
+                  key={d.slug}
+                  value={`component-${d.slug}`}
+                  onSelect={() => goComponent(d.slug)}
+                >
+                  <Icon name={d.icon} size={20} />
+                  <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                  <span className="text-label-medium text-on-surface-variant">
+                    {d.category}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {pages.length > 0 && (
+            <CommandGroup heading="Docs">
+              {pages.map((p) => (
+                <CommandItem
+                  key={p.slug}
+                  value={`guide-${p.slug}`}
+                  onSelect={() => goGuide(p.slug)}
+                >
+                  <Icon name={p.icon} size={20} />
+                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {site.length > 0 && (
+            <CommandGroup heading="Pages">
+              {site.map((p) => (
+                <CommandItem
+                  key={p.to}
+                  value={p.to}
+                  onSelect={() => goPage(p.to)}
+                >
+                  <Icon name={p.icon} size={20} />
+                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
         </CommandList>
       </Command>
     </CommandDialog>

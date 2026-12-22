@@ -51,7 +51,14 @@ export const communication: DocEntry[] = [
           {
             name: "value",
             type: "number | null",
-            description: "0–max; null means indeterminate.",
+            description:
+              "A value between min and max. Use null for indeterminate progress.",
+          },
+          {
+            name: "min / max",
+            type: "number",
+            default: "0 / 100",
+            description: "Lower and upper bounds of the progress range.",
           },
           {
             name: "variant",

@@ -11,6 +11,7 @@ export const textInputs: PartDef[] = [
     w: 280,
     h: 56,
     props: [
+      { key: "expressive", label: "Expressive", kind: "bool", default: false },
       { key: "label", label: "Label", kind: "text", default: "Label" },
       { key: "value", label: "Value", kind: "text", default: "" },
       { key: "supporting", label: "Supporting text", kind: "text", default: "" },
@@ -26,6 +27,7 @@ export const textInputs: PartDef[] = [
         "div",
         { style: { width: Math.round(p.n("width")) } },
         h("TextField", {
+          expressive: p.b("expressive") || undefined,
           label: p.s("label"),
           defaultValue: p.s("value") || undefined,
           variant: p.s("variant") === "filled" ? "filled" : undefined,

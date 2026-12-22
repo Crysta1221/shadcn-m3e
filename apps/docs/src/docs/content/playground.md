@@ -2,7 +2,11 @@
 
 The [Playground](/playground) is a canvas for putting screens together out of the components of this registry. Every part on it is the **real shadcn M3E component**, not a picture of one, so what you see is what the code builds.
 
-It is based on [lnkiai/m3e-canvas](https://github.com/lnkiai/m3e-canvas) (MIT) and lives in `apps/canvas`: a separate Next.js app, hosted apart from this site and embedded here.
+It is based on [lnkiai/m3e-canvas](https://github.com/lnkiai/m3e-canvas) (MIT) and lives in `apps/canvas`: a separate Vite+ app that opens in a new tab.
+
+## Manage projects
+
+Open **Projects** to switch between designs, rename or duplicate a project, or back up all projects in one file. Designs stay in this browser. Save a backup before clearing site data or moving to another device.
 
 ## Put a screen together
 
@@ -13,6 +17,8 @@ Select a part to edit it. The panel is built from the component's own props: its
 Components that open something (dialogs, sheets, menus, popovers, tooltips, the snackbar) are drawn open, the way they look in use, and stand where you put them. A dialog has a basic and a full-screen style. The code you copy wraps them in their trigger.
 
 Parts keep their place on the screen: drag the handles to size one (the `width`, `height` or named `size` of the component), and press **Tidy** to pin bars to their edges, a FAB to its corner and a dialog to the middle. Each part can also take a fill color, a text color and corner radii from the **Appearance** section, and an image where the component shows one. In **Play** mode the tabs, navigation bars and rails switch for real, and a part can send a tap to another screen.
+
+On a screen longer than the device, turn on **Hide on scroll** for an app bar or navigation bar. Scroll down in **Play** to hide the bar and up to bring it back. The generated code includes the same behavior.
 
 When several **Button** parts sit side by side or on top of each other, the screen's panel offers to join them into one **Button group**.
 
@@ -54,4 +60,4 @@ Check that the registry of parts matches the docs, and that the code for every p
 cd apps/canvas && bun run check:codegen
 ```
 
-The docs embed the Playground from `PLAYGROUND_ORIGIN` in `src/docs/site.ts`; set `VITE_PLAYGROUND_URL` to point at another host.
+The docs link to the Playground at `PLAYGROUND_ORIGIN` in `src/docs/site.ts`; set `VITE_PLAYGROUND_URL` to point at another host.

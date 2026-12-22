@@ -60,22 +60,29 @@ function LoadingIndicator({
     const path = pathRef.current
     const group = groupRef.current
     if (!path || !group) return undefined
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const motion = matchMedia("(prefers-reduced-motion: reduce)")
     const animator = new LoadingAnimator()
     const draw = () => {
       path.setAttribute("d", toPath(morphedShape(animator.morph), 1))
       group.setAttribute("transform", `rotate(${animator.rotation})`)
     }
-    if (reduced) {
-      draw()
-      return undefined
-    }
-    let frame = requestAnimationFrame(function tick(ts) {
+    let frame = 0
+    const tick = (ts: number) => {
       animator.update(ts, speedRef.current)
       draw()
       frame = requestAnimationFrame(tick)
-    })
-    return () => cancelAnimationFrame(frame)
+    }
+    const update = () => {
+      cancelAnimationFrame(frame)
+      if (motion.matches) draw()
+      else frame = requestAnimationFrame(tick)
+    }
+    update()
+    motion.addEventListener("change", update)
+    return () => {
+      motion.removeEventListener("change", update)
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   // 38dp of 48dp; the shapes are normalised to a radius of 1

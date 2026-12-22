@@ -2,6 +2,8 @@ import * as React from "react"
 import { cn } from "@/lib/m3e/cn"
 
 import { Button } from "@/components/m3e/button"
+import { ScrollField } from "@/components/m3e/scroll-field"
+import { Ripple } from "@/components/m3e/ripple"
 import { Icon } from "@/components/m3e/icon"
 
 /*
@@ -10,13 +12,12 @@ import { Icon } from "@/components/m3e/icon"
  *   dial   — 256dp surface-container-highest circle; a 48dp primary handle on a
  *            2dp track. Choosing the hour moves on to the minutes.
  *   input  — two 96×72dp fields (Display Medium) with supporting labels.
- * The hour/minute selectors are 96×80dp, 8dp corners: primary-container when
- * active. The AM/PM selector is a 52×80dp outlined pair; the chosen half is
- * tertiary-container.
+ *   scroll — two 100×120dp scroll fields (M3 Expressive time picker specs).
+ * The AM/PM buttons use separate surfaces and the active primary container.
  */
 export type TimeValue = { hours: number; minutes: number }
 
-type Mode = "dial" | "input"
+type Mode = "dial" | "input" | "scroll"
 type Field = "hours" | "minutes"
 
 const DIAL = 256
@@ -31,6 +32,41 @@ function polar(angleDeg: number, radius: number) {
   }
 }
 
+// Keep partial edits local so clearing a field or typing a leading zero
+// doesn't immediately restore the previous two-digit value.
+function TimeInput({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+  ...props
+}: Pick<React.ComponentProps<"input">, "className" | "onFocus"> & {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (n: number) => void
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null)
+  return (
+    <input
+      inputMode="numeric"
+      aria-label={label}
+      value={draft ?? pad(value)}
+      onBlur={() => setDraft(null)}
+      onChange={(event) => {
+        const text = event.target.value.replace(/\D/g, "").slice(-2)
+        const n = Number(text)
+        if (n > max) return
+        setDraft(text)
+        if (text && n >= min) onChange(n)
+      }}
+      {...props}
+    />
+  )
+}
+
 type TimePickerProps = Omit<
   React.ComponentProps<"div">,
   "onChange" | "defaultValue"
@@ -41,6 +77,8 @@ type TimePickerProps = Omit<
   /** 24-hour clock; default 12-hour with AM/PM */
   hour24?: boolean
   mode?: Mode
+  defaultMode?: Mode
+  inline?: boolean
   onModeChange?: (mode: Mode) => void
   title?: string
   onCancel?: () => void
@@ -53,6 +91,8 @@ function TimePicker({
   onValueChange,
   hour24 = false,
   mode: modeProp,
+  defaultMode = "dial",
+  inline = false,
   onModeChange,
   title = "Select time",
   onCancel,
@@ -61,10 +101,15 @@ function TimePicker({
   ...props
 }: TimePickerProps) {
   const [inner, setInner] = React.useState(defaultValue)
-  const [innerMode, setInnerMode] = React.useState<Mode>("dial")
+  const [innerMode, setInnerMode] = React.useState<Mode>(defaultMode)
   const [field, setField] = React.useState<Field>("hours")
   const value = valueProp ?? inner
   const mode = modeProp ?? innerMode
+  const [picker, setPicker] = React.useState<"dial" | "scroll">(
+    mode === "scroll" ? "scroll" : "dial"
+  )
+  // The keyboard toggle returns to the last visual picker.
+  if (mode !== "input" && mode !== picker) setPicker(mode)
   const dial = React.useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = React.useState(false)
 
@@ -159,136 +204,208 @@ function TimePicker({
 
   const box = (f: Field) =>
     cn(
-      "grid h-20 w-24 cursor-pointer place-items-center rounded-sm text-display-large tabular-nums focus-ring transition-colors motion-effects-fast outline-none",
+      "grid h-20 w-24 cursor-pointer place-items-center rounded-lg text-display-large tabular-nums focus-ring transition-colors motion-effects-fast outline-none",
       mode === "input" && "h-[72px] text-display-medium",
       field === f
         ? "bg-primary-container text-on-primary-container"
-        : "bg-surface-container-highest text-on-surface"
+        : "bg-surface-container-lowest text-on-surface"
     )
 
+  const compact = inline && mode === "scroll"
+  const switchButton = (
+    <Button
+      variant="text"
+      size="icon"
+      aria-label={
+        mode !== "input" ? "Switch to text input" : `Switch to ${picker}`
+      }
+      className="text-on-surface-variant"
+      onClick={() => {
+        const next = mode !== "input" ? "input" : picker
+        setInnerMode(next)
+        onModeChange?.(next)
+      }}
+    >
+      <Icon
+        name={
+          mode !== "input"
+            ? "keyboard"
+            : picker === "scroll"
+              ? "unfold_more"
+              : "schedule"
+        }
+      />
+    </Button>
+  )
   return (
     <div
       role="group"
       aria-label={title}
       data-slot="time-picker"
       className={cn(
-        "flex w-fit flex-col gap-5 rounded-2xl bg-surface-container-high p-6 shadow-elevation-3",
+        "flex w-fit flex-col gap-5",
+        !inline &&
+          "rounded-2xl bg-surface-container-high p-6 shadow-elevation-3",
+        compact && "[&_[data-slot=scroll-field]]:[--field-height:136px]",
         className
       )}
       {...props}
     >
-      <p className="text-label-medium text-on-surface-variant">{title}</p>
+      {!inline && (
+        <p className="text-label-medium text-on-surface-variant">{title}</p>
+      )}
 
-      <div className="flex items-start gap-3">
-        <div className="flex items-center gap-1">
-          {mode === "dial" ? (
-            <button
-              type="button"
-              className={box("hours")}
-              aria-label={`Hours: ${pad(shownHours)}`}
-              aria-pressed={field === "hours"}
-              onClick={() => setField("hours")}
+      <div className={cn("flex items-start gap-2", compact && "gap-4")}>
+        {mode === "scroll" ? (
+          <div className="flex items-center">
+            <ScrollField
+              label="Hours"
+              min={hour24 ? 0 : 1}
+              max={hour24 ? 23 : 12}
+              value={shownHours}
+              onValueChange={setHour}
+              loop
+              digits={2}
+            />
+            <span
+              aria-hidden
+              className="flex w-4 items-center justify-center text-display-large-emphasized text-on-surface"
             >
-              {pad(shownHours)}
-            </button>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <input
-                inputMode="numeric"
-                aria-label="Hour"
-                className={cn(box("hours"), "w-24 text-center")}
-                value={pad(shownHours)}
-                onFocus={() => setField("hours")}
-                onChange={(e) => {
-                  const n = parseInt(
-                    e.target.value.replace(/\D/g, "").slice(-2),
-                    10
-                  )
-                  if (Number.isNaN(n)) return
-                  if (hour24 ? n <= 23 : n >= 1 && n <= 12) setHour(n)
-                }}
-              />
-              <span className="text-body-small text-on-surface-variant">
-                Hour
-              </span>
-            </div>
-          )}
-          <span
-            className={cn(
-              "w-6 text-center text-on-surface",
-              mode === "input"
-                ? "pb-6 text-display-large"
-                : "text-display-large"
+              :
+            </span>
+            <ScrollField
+              label="Minutes"
+              value={value.minutes}
+              onValueChange={(minutes) => commit({ ...value, minutes })}
+              loop
+              digits={2}
+            />
+          </div>
+        ) : (
+          <div className="flex items-center gap-1">
+            {mode === "dial" ? (
+              <button
+                type="button"
+                className={cn(
+                  box("hours"),
+                  "state-layer relative overflow-hidden"
+                )}
+                aria-label={`Hours: ${pad(shownHours)}`}
+                aria-pressed={field === "hours"}
+                onClick={() => setField("hours")}
+              >
+                <Ripple />
+                {pad(shownHours)}
+              </button>
+            ) : (
+              <div className="flex flex-col gap-1">
+                <TimeInput
+                  label="Hour"
+                  className={cn(box("hours"), "w-24 text-center")}
+                  value={shownHours}
+                  min={hour24 ? 0 : 1}
+                  max={hour24 ? 23 : 12}
+                  onFocus={(event) => {
+                    setField("hours")
+                    event.currentTarget.select()
+                  }}
+                  onChange={setHour}
+                />
+                <span className="text-body-small text-on-surface-variant">
+                  Hour
+                </span>
+              </div>
             )}
-          >
-            :
-          </span>
-          {mode === "dial" ? (
-            <button
-              type="button"
-              className={box("minutes")}
-              aria-label={`Minutes: ${pad(value.minutes)}`}
-              aria-pressed={field === "minutes"}
-              onClick={() => setField("minutes")}
+            <span
+              className={cn(
+                "w-4 text-center text-on-surface",
+                mode === "input"
+                  ? "pb-6 text-display-large"
+                  : "text-display-large"
+              )}
             >
-              {pad(value.minutes)}
-            </button>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <input
-                inputMode="numeric"
-                aria-label="Minute"
-                className={cn(box("minutes"), "w-24 text-center")}
-                value={pad(value.minutes)}
-                onFocus={() => setField("minutes")}
-                onChange={(e) => {
-                  const n = parseInt(
-                    e.target.value.replace(/\D/g, "").slice(-2),
-                    10
-                  )
-                  if (!Number.isNaN(n) && n <= 59)
-                    commit({ ...value, minutes: n })
-                }}
-              />
-              <span className="text-body-small text-on-surface-variant">
-                Minute
-              </span>
-            </div>
-          )}
-        </div>
-
-        {!hour24 && (
-          <div
-            role="radiogroup"
-            aria-label="AM or PM"
-            className={cn(
-              "flex w-[52px] flex-col overflow-hidden rounded-sm border border-outline",
-              mode === "dial" ? "h-20" : "h-[72px]"
+              :
+            </span>
+            {mode === "dial" ? (
+              <button
+                type="button"
+                className={cn(
+                  box("minutes"),
+                  "state-layer relative overflow-hidden"
+                )}
+                aria-label={`Minutes: ${pad(value.minutes)}`}
+                aria-pressed={field === "minutes"}
+                onClick={() => setField("minutes")}
+              >
+                <Ripple />
+                {pad(value.minutes)}
+              </button>
+            ) : (
+              <div className="flex flex-col gap-1">
+                <TimeInput
+                  label="Minute"
+                  className={cn(box("minutes"), "w-24 text-center")}
+                  value={value.minutes}
+                  min={0}
+                  max={59}
+                  onFocus={(event) => {
+                    setField("minutes")
+                    event.currentTarget.select()
+                  }}
+                  onChange={(minutes) => commit({ ...value, minutes })}
+                />
+                <span className="text-body-small text-on-surface-variant">
+                  Minute
+                </span>
+              </div>
             )}
-          >
-            {(["AM", "PM"] as const).map((p) => {
-              const on = (p === "PM") === pm
-              return (
-                <button
-                  key={p}
-                  role="radio"
-                  aria-checked={on}
-                  type="button"
-                  onClick={() => setPeriod(p === "PM")}
-                  className={cn(
-                    "flex-1 cursor-pointer text-title-medium focus-ring-inset transition-colors motion-effects-fast outline-none",
-                    on
-                      ? "bg-tertiary-container text-on-tertiary-container"
-                      : "text-on-surface-variant hover:bg-on-surface/8",
-                    p === "AM" && "border-b border-outline"
-                  )}
-                >
-                  {p}
-                </button>
-              )
-            })}
           </div>
         )}
+        <div
+          className={cn(
+            compact && "flex h-34 flex-col items-center justify-end"
+          )}
+        >
+          {!hour24 && (
+            <div
+              role="radiogroup"
+              aria-label="AM or PM"
+              className={cn(
+                "flex w-13 flex-col gap-2",
+                compact
+                  ? "h-24 w-10 pb-2"
+                  : mode === "scroll"
+                    ? "h-30"
+                    : mode === "dial"
+                      ? "h-20"
+                      : "h-[72px]"
+              )}
+            >
+              {(["AM", "PM"] as const).map((p) => {
+                const on = (p === "PM") === pm
+                return (
+                  <button
+                    key={p}
+                    role="radio"
+                    aria-checked={on}
+                    type="button"
+                    onClick={() => setPeriod(p === "PM")}
+                    className={cn(
+                      "state-layer relative flex-1 cursor-pointer overflow-hidden text-label-large focus-ring transition-colors motion-effects-fast outline-none",
+                      on
+                        ? "rounded-md bg-primary-container text-on-primary-container"
+                        : "rounded-3xl bg-surface-container-lowest text-on-surface"
+                    )}
+                  >
+                    <Ripple />
+                    {p}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {compact && switchButton}
+        </div>
       </div>
 
       {mode === "dial" && (
@@ -314,12 +431,17 @@ function TimePicker({
             else commit({ ...value, hours: (value.hours + d + 24) % 24 })
           }}
           onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return
             e.currentTarget.setPointerCapture(e.pointerId)
             setDragging(true)
             fromPointer(e, false)
           }}
-          onPointerMove={(e) => e.buttons && fromPointer(e, false)}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId))
+              fromPointer(e, false)
+          }}
           onPointerUp={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
             fromPointer(e, true)
             setDragging(false)
           }}
@@ -388,34 +510,22 @@ function TimePicker({
         </div>
       )}
 
-      <div className="flex items-center">
-        <Button
-          variant="text"
-          size="icon"
-          aria-label={
-            mode === "dial" ? "Switch to text input" : "Switch to dial"
-          }
-          className="text-on-surface-variant"
-          onClick={() => {
-            const next = mode === "dial" ? "input" : "dial"
-            setInnerMode(next)
-            onModeChange?.(next)
-          }}
-        >
-          <Icon name={mode === "dial" ? "keyboard" : "schedule"} />
-        </Button>
-        <div className="flex-1" />
-        {(onCancel || onConfirm) && (
-          <div className="flex gap-2">
-            <Button variant="text" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button variant="text" onClick={() => onConfirm?.(value)}>
-              OK
-            </Button>
-          </div>
-        )}
-      </div>
+      {(!compact || onConfirm || onCancel) && (
+        <div className="flex items-center">
+          {!compact && switchButton}
+          <div className="flex-1" />
+          {(onCancel || onConfirm) && (
+            <div className="flex gap-2">
+              <Button variant="text" onClick={onCancel}>
+                Cancel
+              </Button>
+              <Button variant="text" onClick={() => onConfirm?.(value)}>
+                OK
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

@@ -13,8 +13,13 @@ import {
   dateLayoutOf,
   scaleR,
   sizeOf,
+  timeHorizontalOf,
+  timeInlineOf,
   timeLayoutOf,
+  timeLive,
 } from "@/lib/tokens";
+import { useLayoutEffect, useRef } from "react";
+import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { dateHeadline, monthHeadline, t, useLang } from "@/lib/i18n";
 import { Icon } from "./M3Node";
 
@@ -113,8 +118,8 @@ function PickerActions({ p }: { p: Palette }) {
   const lang = useLang();
   return (
     <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "0 12px 12px" }}>
-      {[t("cancel", lang), t("ok", lang)].map((label) => (
-        <span key={label} style={{ height: 40, padding: "0 12px", borderRadius: 20, color: p.primary, fontSize: 14, fontWeight: 600, display: "inline-flex", alignItems: "center" }}>
+      {[t("cancel", lang), t("ok", lang)].map((label, i) => (
+        <span key={label} data-act={i ? "ok" : "cancel"} style={{ height: 40, padding: "0 12px", borderRadius: 20, color: p.primary, fontSize: 14, fontWeight: 600, display: "inline-flex", alignItems: "center" }}>
           {label}
         </span>
       ))}
@@ -235,66 +240,204 @@ export function DatePickerBody({ item, p }: { item: Item; p: Palette }) {
   );
 }
 
-/** one of the two number plates a time is read off */
-function TimeBox({ text, on, p, wide }: { text: string; on: boolean; p: Palette; wide: number }) {
+/* ---------- time picker (M3 Expressive) ---------- */
+
+/** the surface the fields, the wheels and the dial sit on: surfaceContainerLowest, which the
+ *  palette does not carry. It is white in a light scheme and a step darker than the surface in a
+ *  dark one. */
+function lowestOf(p: Palette): string {
+  const hex = p.surface.replace("#", "");
+  const v = parseInt(hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6), 16);
+  if (Number.isNaN(v)) return "#FFFFFF";
+  const [r, g, b] = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  if ((0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.5) return "#FFFFFF";
+  const dim = (c: number) => Math.round(c * 0.66).toString(16).padStart(2, "0");
+  return `#${dim(r)}${dim(g)}${dim(b)}`;
+}
+
+const TIME_DIGITS = { fontSize: 57, lineHeight: 1, fontWeight: 500, fontVariantNumeric: "tabular-nums", letterSpacing: -0.5 } as const;
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** what a picker shows: the time a preview visitor has set on it, or else the time it is now,
+ *  as its clock reads it, and the field being set */
+function clockOf(item: Item, clock24: boolean) {
+  const live = item[timeLive];
+  const at = now();
+  const h24 = live?.h24 ?? at.getHours();
+  const minute = live?.minute ?? at.getMinutes();
+  return { h24, hour: clock24 ? h24 : h24 % 12 || 12, minute, pm: h24 >= 12, field: live?.field ?? "hour" };
+}
+
+/** the hour or minute field of the input and dial pickers; the one being set has a primary outline */
+function TimeField({ text, on, caret, typed, p, w, h, name }: { text: string; on: boolean; caret?: boolean; typed?: boolean; p: Palette; w: number; h: number; name: "hour" | "minute" }) {
+  /* in the preview an input picker's fields are real text fields, so a phone brings up its number
+     pad; the preview turns what is typed into the time (see components/PreviewSurface.tsx) */
+  if (typed)
+    return (
+      <span style={{ width: w, height: h, flex: "0 0 auto", borderRadius: scaleR(16), background: lowestOf(p), boxShadow: on ? `inset 0 0 0 2px ${p.primary}` : undefined, display: "flex" }}>
+        <input
+          data-tp={name}
+          value={text}
+          onChange={() => {}}
+          inputMode="numeric"
+          aria-label={name}
+          style={{ width: "100%", height: "100%", border: "none", outline: "none", background: "transparent", textAlign: "center", padding: 0, color: on ? p.primary : p.onSurface, caretColor: p.primary, fontFamily: "inherit", ...TIME_DIGITS }}
+        />
+      </span>
+    );
   return (
     <span
+      data-tp={name}
       style={{
-        width: wide,
-        height: 72,
-        borderRadius: 8,
-        display: "grid",
-        placeItems: "center",
-        background: on ? p.primaryContainer : p.surfaceContainerHighest,
-        color: on ? p.onPrimaryContainer : p.onSurface,
-        fontSize: 40,
-        fontWeight: 400,
-        border: on ? `2px solid ${p.primary}` : "none",
-        boxSizing: "border-box",
+        width: w,
+        height: h,
+        flex: "0 0 auto",
+        borderRadius: scaleR(16),
+        background: lowestOf(p),
+        boxShadow: on ? `inset 0 0 0 2px ${p.primary}` : undefined,
+        color: on ? p.primary : p.onSurface,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        ...TIME_DIGITS,
       }}
     >
       {text}
+      {caret && <span style={{ width: 2, height: 44, marginLeft: 2, background: p.primary }} />}
     </span>
   );
 }
 
-/** the clock face: the hours around it and a hand reaching the one it is now */
-function Dial({ hour24, p, size }: { hour24: number; p: Palette; size: number }) {
-  /* the hour on a twelve-hour face: twelve stands at the top, where a zero would */
-  const hour = hour24 % 12 || 12;
-  const R = size / 2;
-  const ring = R - 20;
-  const angle = ((hour % 12) / 12) * Math.PI * 2 - Math.PI / 2;
-  const hx = R + Math.cos(angle) * ring;
-  const hy = R + Math.sin(angle) * ring;
+/** a scroll picker's wheel: the value in the middle, the ones before and after cut off by its edges.
+ *  When the value changes the numbers roll to it, the shorter way round, as a phone's wheel does. */
+function TimeWheel({ index, count, label, p, w, h, name }: { index: number; count: number; label: (n: number) => string; p: Palette; w: number; h: number; name: "hour" | "minute" }) {
+  const off = Math.round(h * 0.42);
+  const y = useMotionValue(0);
+  const reduced = useReducedMotion();
+  const last = useRef(index);
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = index;
+    if (was === index || reduced) return;
+    /* how far it moved, the short way round the dial of values */
+    const by = ((((index - was) % count) + count + count / 2) % count) - count / 2;
+    /* start from where the old value stood and roll the new one into the middle */
+    const roll = animate(y, 0, { from: y.get() + by * off, duration: 0.24, ease: [0.2, 0, 0, 1] });
+    return () => roll.stop();
+  }, [index, count, off, reduced, y]);
+  const rows = [-2, -1, 0, 1, 2];
   return (
-    <div style={{ width: size, height: size, borderRadius: R, background: p.surfaceContainerHighest, position: "relative" }}>
-      <svg width={size} height={size} style={{ position: "absolute", inset: 0 }} aria-hidden>
-        <line x1={R} y1={R} x2={hx} y2={hy} stroke={p.primary} strokeWidth={2} />
-        <circle cx={R} cy={R} r={3} fill={p.primary} />
-        <circle cx={hx} cy={hy} r={20} fill={p.primary} />
+    <span data-tp-wheel={name} style={{ position: "relative", touchAction: "none", width: w, height: h, flex: "0 0 auto", borderRadius: scaleR(16), background: lowestOf(p), overflow: "hidden" }}>
+      <motion.span style={{ position: "absolute", inset: 0, y }}>
+        {rows.map((k) => (
+          <span
+            key={k}
+            data-tp-step={k || undefined}
+            style={{ position: "absolute", left: 0, right: 0, top: h / 2 + k * off, transform: "translateY(-50%)", textAlign: "center", color: k ? p.outline : p.onSurface, ...TIME_DIGITS }}
+          >
+            {label((((index + k) % count) + count) % count)}
+          </span>
+        ))}
+      </motion.span>
+    </span>
+  );
+}
+
+/** the colon between hours and minutes, as two dots */
+function TimeSeparator({ p, h }: { p: Palette; h: number }) {
+  const dot = { width: 6, height: 6, borderRadius: 3, background: p.onSurface };
+  return (
+    <span style={{ width: 16, height: h, flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
+      <span style={dot} />
+      <span style={dot} />
+    </span>
+  );
+}
+
+/** AM and PM: the chosen one a rounded square in primaryContainer, the other a circle (a pill when wide) */
+function Period({ pm, p, size, row, wide }: { pm: boolean; p: Palette; size: number; row?: boolean; wide?: number }) {
+  const lowest = lowestOf(p);
+  return (
+    <span style={{ display: "flex", flexDirection: row ? "row" : "column", gap: row ? 16 : 8, flex: "0 0 auto" }}>
+      {["AM", "PM"].map((label) => {
+        const on = (label === "PM") === pm;
+        return (
+          <span
+            key={label}
+            data-tp={label === "PM" ? "pm" : "am"}
+            style={{
+              width: wide ?? size,
+              height: size,
+              borderRadius: on ? scaleR(size >= 56 ? 16 : 12) : size / 2,
+              background: on ? p.primaryContainer : lowest,
+              color: on ? p.onPrimaryContainer : p.onSurfaceVariant,
+              display: "grid",
+              placeItems: "center",
+              fontSize: size >= 56 ? 16 : 14,
+              fontWeight: on ? 700 : 500,
+            }}
+          >
+            {label}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** the clock face: the hours round the edge, and on a 24-hour clock 12 to 23 on a ring inside */
+function TimeDial({ h24, minute, field, clock24, p }: { h24: number; minute: number; field: "hour" | "minute"; clock24: boolean; p: Palette }) {
+  const size = 256;
+  const R = size / 2;
+  const outer = 102;
+  const inner = 70;
+  const at = (n: number, ring: number) => {
+    const a = ((n % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+    return { x: R + Math.cos(a) * ring, y: R + Math.sin(a) * ring };
+  };
+  /* minutes run round the edge in fives; on a 24-hour face midnight and 1 to 11 run round the
+     edge and 12 to 23 round the inside */
+  const minutes = field === "minute";
+  const pick = minutes ? minute : clock24 ? h24 : h24 % 12 || 12;
+  const hand = minutes ? at(minute / 5, outer) : at(pick, clock24 && h24 >= 12 ? inner : outer);
+  const labels: { n: number; text: string; ring: number; slot: number }[] = minutes
+    ? Array.from({ length: 12 }, (_, i) => ({ n: i * 5, text: two(i * 5), ring: outer, slot: i }))
+    : clock24
+      ? [
+          ...Array.from({ length: 12 }, (_, i) => ({ n: i, text: i === 0 ? "00" : String(i), ring: outer, slot: i })),
+          ...Array.from({ length: 12 }, (_, i) => ({ n: i + 12, text: String(i + 12), ring: inner, slot: i })),
+        ]
+      : Array.from({ length: 12 }, (_, i) => ({ n: i + 1, text: String(i + 1), ring: outer, slot: i + 1 }));
+  const onLabel = labels.some((l) => l.n === pick);
+  return (
+    <div data-tp-face={field} data-clock24={clock24 || undefined} style={{ width: size, height: size, borderRadius: R, background: lowestOf(p), position: "relative", flex: "0 0 auto", touchAction: "none" }}>
+      <svg width={size} height={size} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden>
+        <line x1={R} y1={R} x2={hand.x} y2={hand.y} stroke={p.primary} strokeWidth={2} />
+        <circle cx={R} cy={R} r={4} fill={p.primary} />
+        <circle cx={hand.x} cy={hand.y} r={24} fill={p.primary} />
+        {/* a minute between the fives has no number under the selector, so it carries a dot */}
+        {!onLabel && <circle cx={hand.x} cy={hand.y} r={2} fill={p.onPrimary} />}
       </svg>
-      {Array.from({ length: 12 }, (_, i) => {
-        const n = i + 1;
-        const a = (n / 12) * Math.PI * 2 - Math.PI / 2;
-        const on = n === hour;
+      {labels.map(({ n, text, ring, slot }) => {
+        const c = at(slot, ring);
+        const on = n === pick;
         return (
           <span
             key={n}
+            data-tp-dial={n}
             style={{
               position: "absolute",
-              left: R + Math.cos(a) * ring - 20,
-              top: R + Math.sin(a) * ring - 20,
+              left: c.x - 20,
+              top: c.y - 20,
               width: 40,
               height: 40,
               display: "grid",
               placeItems: "center",
-              fontSize: 15,
-              fontWeight: on ? 700 : 500,
+              fontSize: ring === inner ? 14 : 16,
               color: on ? p.onPrimary : p.onSurface,
             }}
           >
-            {n}
+            {text}
           </span>
         );
       })}
@@ -302,62 +445,112 @@ function Dial({ hour24, p, size }: { hour24: number; p: Palette; size: number })
   );
 }
 
-export function TimePickerBody({ item, p }: { item: Item; p: Palette }) {
+/** the row a time picker dialog ends with: the mode switch on the left, Cancel and OK on the right */
+function TimeActions({ icon, p }: { icon: string; p: Palette }) {
   const lang = useLang();
-  const layout = timeLayoutOf(item);
-  const { w } = sizeOf(item, {});
-  const at = now();
-  const hour24 = at.getHours();
-  const hh = String(hour24 % 12 || 12).padStart(2, "0");
-  const mm = String(at.getMinutes()).padStart(2, "0");
-  const pm = hour24 >= 12;
-  const plate = Math.max(0, Math.min(96, Math.round((w - CARD_PADDING * 2 - 60) / 2)));
-  const dial = Math.min(256, w - 48);
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <div style={{ padding: "16px 24px 0", fontSize: 12, color: p.onSurfaceVariant }}>{t("selectTime", lang)}</div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "12px 24px 0" }}>
-        <TimeBox text={hh} on p={p} wide={plate} />
-        <span style={{ fontSize: 32, color: p.onSurface }}>:</span>
-        <TimeBox text={mm} on={false} p={p} wide={plate} />
-        <span style={{ display: "flex", flexDirection: "column", width: 48, height: 72, borderRadius: 8, border: `1px solid ${p.outline}`, overflow: "hidden" }}>
-          {["AM", "PM"].map((s) => {
-            const on = (s === "PM") === pm;
-            return (
-              <span
-                key={s}
-                style={{
-                  flex: 1,
-                  display: "grid",
-                  placeItems: "center",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  background: on ? p.tertiaryContainer : "transparent",
-                  color: on ? p.onTertiaryContainer : p.onSurfaceVariant,
-                }}
-              >
-                {s}
-              </span>
-            );
-          })}
+    <div style={{ height: 48, display: "flex", alignItems: "center", flex: "0 0 auto" }}>
+      <span data-tp="toggle" style={{ width: 48, height: 48, display: "grid", placeItems: "center", color: p.onSurfaceVariant }}>
+        <Icon name={icon} size={24} fill={icon === "schedule"} />
+      </span>
+      <span style={{ flex: 1 }} />
+      {[t("cancel", lang), t("ok", lang)].map((label, i) => (
+        <span key={label} data-act={i ? "ok" : "cancel"} style={{ height: 40, padding: "0 12px", color: p.primary, fontSize: 14, fontWeight: 600, display: "inline-flex", alignItems: "center" }}>
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** M3 Expressive's time pickers: a scroll picker and an input picker, inline or in a dialog, and a
+ *  dial picker in a dialog, upright or on its side, each on a 12- or 24-hour clock */
+export function TimePickerBody({ item, p }: { item: Item; p: Palette }) {
+  const layout = timeLayoutOf(item);
+  const clock24 = !!item.clock24;
+  const { w } = sizeOf(item, {});
+  const { h24, hour, minute, pm, field } = clockOf(item, clock24);
+  /* the preview sets a time on the picker; that is where its typed fields take the keyboard */
+  const typed = layout === "input" && !!item[timeLive];
+  const hourText = (n: number) => (clock24 ? two((n + 24) % 24) : two(((n + 11) % 12) + 1));
+  const fields = (fw: number, fh: number) =>
+    layout === "scroll" ? (
+      <>
+        <TimeWheel name="hour" index={clock24 ? h24 : hour - 1} count={clock24 ? 24 : 12} label={(n) => (clock24 ? two(n) : two(n + 1))} p={p} w={fw} h={fh} />
+        <TimeSeparator p={p} h={fh} />
+        <TimeWheel name="minute" index={minute} count={60} label={two} p={p} w={fw} h={fh} />
+      </>
+    ) : (
+      <>
+        <TimeField name="hour" text={hourText(hour)} on={field === "hour"} caret={layout === "input" && field === "hour"} typed={typed} p={p} w={fw} h={fh} />
+        <TimeSeparator p={p} h={fh} />
+        <TimeField name="minute" text={two(minute)} on={field === "minute"} caret={layout === "input" && field === "minute"} typed={typed} p={p} w={fw} h={fh} />
+      </>
+    );
+
+  if (timeInlineOf(item)) {
+    /* in the page: the fields fill the width, with the period and the mode switch in a column beside them */
+    const fw = Math.max(100, Math.floor((w - 16 - 8 - 40) / 2));
+    return (
+      <div style={{ display: "flex", alignItems: "center", height: "100%" }}>
+        {fields(fw, 140)}
+        <span style={{ width: 8, flex: "0 0 auto" }} />
+        <span style={{ width: 40, height: 136, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 8, flex: "0 0 auto" }}>
+          {!clock24 && <Period pm={pm} p={p} size={40} />}
+          <span data-tp="toggle" style={{ width: 40, height: 40, display: "grid", placeItems: "center", color: p.onSurfaceVariant }}>
+            <Icon name={layout === "scroll" ? "keyboard" : "swipe_vertical"} size={24} />
+          </span>
         </span>
       </div>
-      {layout === "dial" ? (
-        <div style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", padding: "12px 0" }}>
-          <Dial hour24={hour24} p={p} size={dial} />
+    );
+  }
+
+  if (timeHorizontalOf(item)) {
+    /* on its side: the fields and the period stand beside the dial, centred on it */
+    return (
+      <div style={{ padding: 24, display: "flex", flexDirection: "column", height: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", height: 256 }}>
+          <div style={{ width: 216, display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex" }}>{fields(100, 120)}</div>
+            {!clock24 && <Period pm={pm} p={p} size={40} row wide={100} />}
+          </div>
+          <span style={{ width: 52, flex: "0 0 auto" }} />
+          <TimeDial h24={h24} minute={minute} field={field} clock24={clock24} p={p} />
         </div>
-      ) : (
-        <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "flex-start", padding: "10px 24px", gap: 8, color: p.onSurfaceVariant, fontSize: 12 }}>
-          <span style={{ width: plate, textAlign: "center" }}>{t("hourLabel", lang)}</span>
-          <span style={{ width: 10 }} />
-          <span style={{ width: plate, textAlign: "center" }}>{t("minuteLabel", lang)}</span>
-        </div>
-      )}
-      <div style={{ display: "flex", alignItems: "center", padding: "0 12px 12px" }}>
-        <Icon name={layout === "dial" ? "keyboard" : "schedule"} size={22} />
-        <span style={{ flex: 1 }} />
-        <PickerActions p={p} />
+        <span style={{ height: 24, flex: "0 0 auto" }} />
+        <TimeActions icon="keyboard" p={p} />
       </div>
+    );
+  }
+
+  /* a dialog with the fields across the top, and the dial under them on a dial picker */
+  const fw = clock24 && layout === "dial" ? 132 : 100;
+  return (
+    <div style={{ padding: 12, display: "flex", flexDirection: "column", height: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", flex: "0 0 auto" }}>
+        {fields(fw, 120)}
+        {!clock24 && (
+          <>
+            <span style={{ width: 8, flex: "0 0 auto" }} />
+            <Period pm={pm} p={p} size={56} />
+          </>
+        )}
+      </div>
+      {layout === "dial" ? (
+        <>
+          <span style={{ height: 12, flex: "0 0 auto" }} />
+          <div style={{ display: "flex", justifyContent: "center", flex: "0 0 auto" }}>
+            <TimeDial h24={h24} minute={minute} field={field} clock24={clock24} p={p} />
+          </div>
+          <span style={{ height: 12, flex: "0 0 auto" }} />
+          <TimeActions icon="keyboard" p={p} />
+        </>
+      ) : (
+        <>
+          <span style={{ height: 8, flex: "0 0 auto" }} />
+          <TimeActions icon={layout === "input" ? (item[timeLive]?.back === "scroll" ? "swipe_vertical" : "schedule") : "keyboard"} p={p} />
+        </>
+      )}
     </div>
   );
 }

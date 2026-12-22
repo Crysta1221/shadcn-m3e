@@ -10,6 +10,8 @@ import { cn } from "@/lib/m3e/cn"
  *              2dp primary on focus; the label floats into a notch
  *   filled   — surface-container-highest, extra-small top corners, 1dp active
  *              indicator (2dp primary on focus); the label floats to the top
+ * Expressive (M3 text field specs): both labels float inside, with 16dp
+ * outer corners and 4dp joining corners across a 2dp gap in connected sets.
  * Label: body large → body small. Supporting text: body small.
  * The label floats while focused or filled (`:placeholder-shown` tracks it).
  */
@@ -29,6 +31,9 @@ const fieldVariants = cva(
 
 type TextFieldProps = Omit<React.ComponentProps<"input">, "size" | "prefix"> &
   VariantProps<typeof fieldVariants> & {
+    expressive?: boolean
+    /** Position in a vertical group of expressive fields. */
+    connected?: "first" | "middle" | "last"
     label?: React.ReactNode
     supportingText?: React.ReactNode
     error?: boolean
@@ -45,6 +50,8 @@ type TextFieldProps = Omit<React.ComponentProps<"input">, "size" | "prefix"> &
 
 function TextField({
   variant = "outlined",
+  connected,
+  expressive = !!connected,
   label,
   supportingText,
   error,
@@ -65,7 +72,7 @@ function TextField({
   const autoId = React.useId()
   const inputId = id ?? autoId
   const supportId = `${inputId}-support`
-  const outlined = variant === "outlined"
+  const outlined = !expressive && variant === "outlined"
   const support = error && errorText ? errorText : supportingText
 
   // floating: focused, or holding a value (the placeholder is not shown).
@@ -121,18 +128,36 @@ function TextField({
     <div
       data-slot="text-field"
       data-variant={variant}
+      data-expressive={expressive || undefined}
       data-error={error || undefined}
       data-disabled={disabled || undefined}
       className={cn("flex w-full flex-col gap-1", containerClassName)}
     >
       <div
         className={cn(
-          fieldVariants({ variant }),
+          fieldVariants({ variant: expressive ? "outlined" : variant }),
+          expressive && "rounded-lg",
+          expressive && variant === "filled" && "bg-surface-container",
+          expressive && connected === "first" && "rounded-b-xs",
+          expressive && connected === "middle" && "rounded-xs",
+          expressive && connected === "last" && "rounded-t-xs",
           multiline && "items-start",
           disabled && "pointer-events-none opacity-38"
         )}
       >
-        {outlined ? (
+        {expressive ? (
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-0 rounded-[inherit] border group-focus-within/tf:border-2",
+              edge,
+              variant === "outlined" && !error && "border-outline-variant",
+              variant === "filled" &&
+                !error &&
+                "border-transparent group-focus-within/tf:border-primary group-hover/tf:border-transparent"
+            )}
+          />
+        ) : outlined ? (
           // The outline in three parts, as in Material Web: a start cap, a notch
           // the floating label sits in, and the rest. The notch is as wide as
           // a hidden copy of the label, so the gap follows the text whatever
@@ -182,7 +207,12 @@ function TextField({
         )}
 
         {leadingIcon && (
-          <span className="flex shrink-0 items-center pr-4 pl-3 text-on-surface-variant [&_svg]:size-6">
+          <span
+            className={cn(
+              "flex shrink-0 items-center pr-4 pl-3 text-on-surface-variant [&_svg]:size-6",
+              expressive && "pl-4"
+            )}
+          >
             {leadingIcon}
           </span>
         )}
@@ -207,8 +237,8 @@ function TextField({
               !multiline &&
                 "[text-box-edge:cap_alphabetic] [text-box-trim:trim-both]",
               // rests where the text starts (a prefix is hidden until focus)
-              leadingIcon ? "left-13" : "left-4",
-              trailingIcon ? "right-13" : "right-4",
+              leadingIcon ? (expressive ? "left-14" : "left-13") : "left-4",
+              trailingIcon ? (expressive ? "right-14" : "right-13") : "right-4",
               multiline && "top-7",
               // floated outlined labels land at the notch's start
               outlined
@@ -236,6 +266,7 @@ function TextField({
           <span
             className={cn(
               "flex shrink-0 items-center pr-3 pl-4 text-on-surface-variant [&_svg]:size-6",
+              expressive && "pr-4",
               error && "text-error"
             )}
           >

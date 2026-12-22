@@ -143,6 +143,7 @@ export const actions: PartDef[] = [
     props: [
       { key: "items", label: "Chips", kind: "list", default: [{ label: "Chip" }], min: 1, max: 8, icons: true },
       { key: "kind", label: "Kind", kind: "enum", default: "assist", options: ["assist", "filter", "input"] },
+      { key: "person", label: "People chips", kind: "bool", default: false, when: (p) => p.s("kind") === "input" },
       { key: "selected", label: "Selected (filter, -1: none)", kind: "number", default: 0, min: -1, max: 7, step: 1, when: (p) => p.s("kind") === "filter" },
       { key: "variant", label: "Variant", kind: "enum", default: "flat", options: ["flat", "elevated"] },
       { key: "size", label: "Size", kind: "enum", default: "default", options: [{ value: "default", label: "32" }, { value: "md", label: "40" }, { value: "lg", label: "56" }] },
@@ -157,7 +158,7 @@ export const actions: PartDef[] = [
       const chip = (it: { label: string; icon?: string }, i: number) => {
         const props = { variant, size, icon: it.icon || undefined, "data-tap": `tab:${i}` };
         if (p.s("kind") === "filter") return h("FilterChip", { ...props, defaultPressed: i === p.n("selected") || undefined }, it.label);
-        if (p.s("kind") === "input") return h("InputChip", { ...props, onRemove: raw("() => {}") }, it.label);
+        if (p.s("kind") === "input") return h("InputChip", { ...props, person: p.b("person") || undefined, onRemove: raw("() => {}") }, it.label);
         return h("Chip", props, it.label);
       };
       if (items.length === 1) return chip(items[0], 0);

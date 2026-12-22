@@ -26,11 +26,11 @@ export function allKindsDoc(): Doc {
 
 /** A long screen exercises the scrolling scaffold and both generations of folding FAB. */
 export function scrollingDoc(): Doc {
-  const nav = { ...makeItem("bottomNav"), id: "nav" };
+  const nav = { ...makeItem("bottomNav"), id: "nav", hideOnScroll: true };
   return {
     ...allKindsDoc(), title: "Scrolling", frames: [{ id: "long", name: "Long", x: 0, y: 0, length: PHONE_H * 2 }],
     groups: [
-      { id: "top", x: 0, y: 0, axis: "x", items: [{ ...makeItem("topAppBar"), id: "top" }] },
+      { id: "top", x: 0, y: 0, axis: "x", items: [{ ...makeItem("topAppBar"), id: "top", hideOnScroll: true }] },
       { id: "body", x: 16, y: 1200, axis: "x", items: [{ ...makeItem("button"), id: "body", label: "Below the fold" }] },
       { id: "fab", x: 200, y: PHONE_H * 2 - 180, axis: "x", items: [{ ...makeItem("extendedFab"), id: "fab", label: "Create", icon: "add", collapseOnScroll: true }] },
       { id: "nav", x: 0, y: PHONE_H * 2 - sizeOf(nav, {}).h, axis: "x", items: [nav] },

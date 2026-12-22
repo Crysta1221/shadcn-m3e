@@ -299,7 +299,7 @@ export const actions: DocEntry[] = [
     icon: "label",
     origin: "m3e",
     description:
-      "Compact elements for actions, filters, input and suggestions. A filter chip shows a check while selected.",
+      "Filter chips round out when selected. Input chips can represent people or removable values.",
     spec: "https://m3.material.io/components/chips/overview",
     imports: [{ from: "chip", names: ["Chip", "FilterChip", "InputChip"] }],
     props: [
@@ -322,6 +322,12 @@ export const actions: DocEntry[] = [
             default: '"default"',
             description:
               "Height: 32dp, 40dp or 56dp; padding and icon size follow it.",
+          },
+          {
+            name: "person / selected",
+            type: "boolean",
+            description:
+              "InputChip only. People chips stay round. Selected chips use the secondary container.",
           },
           {
             name: "onRemove",

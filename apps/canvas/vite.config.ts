@@ -11,7 +11,7 @@ const m3e = path.resolve(__dirname, "../../packages/m3e/src")
 // Deployed under this path when VITE_BASE_PATH is set (e.g. "/m3e-canvas");
 // SITE_ORIGIN only feeds absolute URLs in the head metadata.
 const basePath = process.env.VITE_BASE_PATH ?? "/"
-const siteOrigin = process.env.VITE_SITE_ORIGIN ?? "https://m3e-canvas.crystaworld.dev"
+const siteOrigin = process.env.VITE_SITE_ORIGIN ?? "https://canvas.shadcn-m3e.crystaworld.dev"
 
 export default defineConfig({
   base: basePath,

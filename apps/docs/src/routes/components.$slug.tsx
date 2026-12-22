@@ -136,7 +136,7 @@ function ComponentPage() {
 
       <nav
         aria-label="Previous and next component"
-        className="flex justify-between gap-3 border-t border-outline-variant pt-6"
+        className="flex flex-wrap justify-between gap-3 border-t border-outline-variant pt-6"
       >
         {prev ? (
           <Button

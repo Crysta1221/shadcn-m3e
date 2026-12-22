@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://m3e-canvas.crystaworld.dev/"><img alt="Live demo" src="https://img.shields.io/badge/demo-m3e--canvas.crystaworld.dev-6750A4?logo=googlechrome&logoColor=white" /></a>
+  <a href="https://canvas.shadcn-m3e.crystaworld.dev/"><img alt="Live demo" src="https://img.shields.io/badge/demo-canvas.shadcn--m3e.crystaworld.dev-6750A4?logo=googlechrome&logoColor=white" /></a>
   <a href="https://github.com/Crysta1221/shadcn-m3e"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Crysta1221%2Fshadcn--m3e-181717?logo=github" /></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
   <img alt="Vite" src="https://img.shields.io/badge/Vite-TanStack%20Router-black?logo=vite" />
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://m3e-canvas.crystaworld.dev/">Open the app</a>
+  <a href="https://canvas.shadcn-m3e.crystaworld.dev/">Open the app</a>
 </p>
 
 > **A fork of [lnkiai/m3e-canvas](https://github.com/lnkiai/m3e-canvas) (MIT)**, kept as the Playground of [shadcn M3E](https://shadcn-m3e.crystaworld.dev) inside this repository (`apps/canvas`). This fork is migrated off Next.js to Vite+ and TanStack Router, draws its parts with the real `@m3e` components from `packages/m3e`, and writes prompts that target the shadcn M3E registry. Upstream fixes are ported by hand rather than merged.

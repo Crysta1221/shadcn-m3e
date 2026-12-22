@@ -309,6 +309,7 @@ export const FILE_OF: Record<string, string> = {
   "ResizablePanelGroup": "resizable",
   "ScrollArea": "scroll-area",
   "ScrollBar": "scroll-area",
+  "ScrollField": "scroll-field",
   "SearchBar": "search",
   "SearchResult": "search",
   "SearchView": "search",
