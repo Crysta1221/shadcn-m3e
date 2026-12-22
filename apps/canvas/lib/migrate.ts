@@ -264,6 +264,7 @@ export function migrateLegacy(it: Item): Migration | null {
     component: built.slug,
     props,
     legacy: it,
+    ...((built.slug === "app-bar" || built.slug === "navigation-bar") && it.hideOnScroll ? { hideOnScroll: true } : {}),
     ...(built.slug === "fab" && it.collapseOnScroll ? { collapseOnScroll: true } : {}),
     ...look,
     ...(it.action ? { action: it.action } : {}),

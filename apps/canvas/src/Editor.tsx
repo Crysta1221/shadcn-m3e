@@ -42,7 +42,6 @@ import {
   migrateSheetBox,
   buttonHeightOf,
   explodeGroup,
-  freeRadii,
   radiiOfRuns,
   BEZEL,
   canJoin,
@@ -100,19 +99,20 @@ import {
   Transition,
   TRANSITIONS,
   uid,
-  uniformRadii,
   fitHeight,
   railExpansionSide,
   CONTENT_W,
   contentWidth,
 } from "@/lib/tokens";
-import { Icon, M3Node, M3Static, MeasuredContent } from "@/components/M3Node";
+import { FrameStatic } from "@/components/FrameStatic";
+import { Icon, M3Node, MeasuredContent } from "@/components/M3Node";
 import { CORNER_GAIN, CORNERS, HandleSide, SizeHandles } from "@/components/SizeHandles";
 import { LayersPanel } from "@/components/Layers";
 import { FrameSizePicker, Inspector } from "@/components/Inspector";
 import { FrameInspector } from "@/components/FramePanel";
 import { Preview } from "@/components/Preview";
 import { Logo } from "@/components/Logo";
+import { LogoSwap } from "@/components/LogoSwap";
 import { PartsPalette } from "@/components/PartsPalette";
 import { PromptPanel } from "@/components/PromptPanel";
 import { GitHubLink, Mode, Toolbar } from "@/components/Toolbar";
@@ -124,7 +124,9 @@ import { barSlotOf, bodyRect, carryFrame, holdsEdgeBar, maxFrameLength, minFrame
 import { combineButtons } from "@/lib/combine";
 import { LOST_TEXT, canMigrate, migrateLegacy, revertPatch, type Migration } from "@/lib/migrate";
 import { constrainModalRails, modalRailOf, updateRail } from "@/lib/rail";
-import { isProject, readProject, saveProject } from "@/lib/project";
+import { joinRun, landMoved, liftSelection, sequenceOf, sequenceSize } from "@/lib/move";
+import { readProject, saveProject } from "@/lib/project";
+import { Backend, Project, createSaver, keepStored, lockName, smallStorage } from "@/lib/projects";
 import { hasShareHash, readShareHash } from "@/lib/share";
 import { LoadingIndicator } from "@/components/Loading";
 import { draftDesign } from "@/lib/ai";
@@ -170,15 +172,20 @@ const GAP_TWEEN = { duration: SETTLE_MS / 1000, ease: [0.2, 0, 0, 1] as const };
 const RAIL_W = 52;
 const MIN_Z = 0.25;
 const MAX_Z = 3;
+/** how long the camera takes to reach a zoom or a fit asked for with a button or a key */
+const CAMERA_MS = 240;
+/** How quickly the view closes on the zoom a wheel asks for, as a time constant. A pinch on a
+ *  trackpad arrives in many small steps and is followed closely; a wheel's notches are far
+ *  apart and are smoothed over. */
+const WHEEL_EASE_MS = 80;
+const PINCH_EASE_MS = 26;
+/** how long the right panel takes to slide open or shut */
+const PANEL_MS = 280;
 /** the room a screen keeps from the canvas edges when the camera glides to it: the floating
  *  toolbar's row at the top, a margin elsewhere */
 const GLIDE_TOP = 84;
 const GLIDE_PAD = 40;
 const HISTORY_MAX = 100;
-const DOC_KEY = "m3e:doc";
-/** the design a draft or a link replaced, until the author keeps or undoes it */
-const BEFORE_KEY = "m3e:doc:before";
-const DOC_LOCK = "m3e:doc:editor";
 const UI_KEY = "m3e:ui";
 
 type View = { x: number; y: number; z: number };
@@ -237,7 +244,30 @@ type Gesture =
       groups: { id: string; x: number; y: number }[];
       moved: boolean;
     }
-  | { kind: "group"; id: string; sx: number; sy: number; gx: number; gy: number; moved: boolean; overBin: boolean; guide?: Guide | null };
+  | { kind: "group"; id: string; sx: number; sy: number; gx: number; gy: number; moved: boolean; overBin: boolean; guide?: Guide | null }
+  | {
+      /** several selected parts carried together; they are lifted out of their runs once the
+       *  pointer has travelled, and a press that never moves selects just the pressed part */
+      kind: "multi";
+      ids: string[];
+      click: string[];
+      sx: number;
+      sy: number;
+      moved: boolean;
+      overBin: boolean;
+      guide?: Guide | null;
+      /** some of the selection sits in a locked group, so nothing moves */
+      locked?: boolean;
+      /** the moving groups as they stood once lifted, their screens then, and their joint bounds */
+      start?: { id: string; x: number; y: number }[];
+      from?: Map<string, string | undefined>;
+      box?: { l: number; t: number; r: number; b: number };
+      /** the parts in the order a run would take them, when they can all join one, and the
+       *  room they take there */
+      seq?: { units: { id: string; box: { l: number; t: number; r: number; b: number } }[]; items: Item[]; size: { w: number; h: number }; lead: { x: number; y: number } } | null;
+      /** the run the sequence is being held over, as a single part's magnet */
+      snap?: Snap | null;
+    };
 
 /** everything in a document apart from its screens and parts */
 type DocMeta = Omit<Doc, "groups" | "frames">;
@@ -439,21 +469,80 @@ function ThinkingRing({ p, frame }: { p: Palette; frame: Frame }) {
   );
 }
 
-type LeftTab = "parts" | "layers" | "color" | "shape" | "type" | "motion" | "ai";
-/** the left rail: parts and layers, then the four theme axes of the whole design */
-const LEFT_TABS: { key: LeftTab; icon: string; title: "parts" | "layers" | "colors" | "shape" | "typography" | "motion" | "ai" }[] = [
+type LeftTab = "parts" | "layers" | "theme" | "ai";
+/** the left rail: what a screen is built from, how it is stacked, how the whole design looks, and the model */
+const LEFT_TABS: { key: LeftTab; icon: string; title: "parts" | "layers" | "theme" | "ai" }[] = [
   { key: "parts", icon: "add_box", title: "parts" },
   { key: "layers", icon: "layers", title: "layers" },
+  { key: "theme", icon: "palette", title: "theme" },
+  { key: "ai", icon: "auto_awesome", title: "ai" },
+];
+type ThemeTab = "color" | "shape" | "type" | "motion";
+/** the four axes of the theme, chosen between inside its one tab */
+const THEME_TABS: { key: ThemeTab; icon: string; title: "colors" | "shape" | "typography" | "motion" }[] = [
   { key: "color", icon: "palette", title: "colors" },
   { key: "shape", icon: "rounded_corner", title: "shape" },
   { key: "type", icon: "text_fields", title: "typography" },
   { key: "motion", icon: "animation", title: "motion" },
-  { key: "ai", icon: "auto_awesome", title: "ai" },
 ];
 
-export default function Editor({ initialLang, onReady }: { initialLang: Lang; onReady?: () => void }) {
+/** what the page has to say about how the project came to be open */
+/** `unsaved`: this visit runs without storage, so nothing outlives the tab. `unkept`: storage
+ *  is there but would not take what this visit opened, so that is on screen unsaved. */
+export type EditorNotice = "arrived" | "missing" | "invalid" | "unsaved" | "unkept";
+
+export default function Editor({
+  initialLang,
+  project,
+  backend,
+  notice,
+  onArrive,
+  onReady,
+}: {
+  initialLang: Lang;
+  /** the project this editor works on, as the page read it; the editor is mounted anew for another one */
+  project: Project;
+  backend: Backend;
+  notice?: EditorNotice;
+  /** a design that arrived while this project holds work: the page opens it as a project of its own */
+  /** hands a design on to become a project of its own; settles false when it could not be stored */
+  onArrive: (doc: Doc) => Promise<boolean>;
+  onReady?: () => void;
+}) {
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const onArriveRef = useRef(onArrive);
+  onArriveRef.current = onArrive;
+  /** tell the author that changes are not reaching storage, and note when they do again */
+  const saveFailedRef = useRef<() => void>(() => {});
+  const saveOkRef = useRef<() => void>(() => {});
+  const writtenRef = useRef<() => void>(() => {});
+  const [saver] = useState(() =>
+    createSaver(backend, project.meta, {
+      /* a project that already has a document is not written back as it was opened */
+      stored: project.doc !== null,
+      onError: () => saveFailedRef.current(),
+      onSaved: () => saveOkRef.current(),
+      onWritten: () => writtenRef.current(),
+    }),
+  );
+  /* While the editor is on screen its saver writes. Once the editor is left it stops, and hands
+     on what it could not write, so nothing lands later on top of newer work. */
+  useEffect(() => {
+    saver.attach();
+    return () => saver.dispose();
+  }, [saver]);
+  /* A change still on its way to storage, one storage has refused, or work in a browser that
+     keeps nothing: closing the tab now would lose it, so the browser asks first. */
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!saver.pending() && !(backend.kind === "memory" && saver.meta().edited)) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saver, backend]);
   /* ---------- document ---------- */
   const [lang, setLang] = useState<Lang>(initialLang);
   const [editAccess, setEditAccess] = useState<"checking" | "editable" | "readonly">("checking");
@@ -533,11 +622,31 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   const [rightOpen, setRightOpen] = useState(true);
   const [leftW, setLeftW] = useState(RAIL_W + 268);
   const [leftTab, setLeftTab] = useState<LeftTab>("parts");
+  /** the axis of the theme its tab shows */
+  const [themeTab, setThemeTab] = useState<ThemeTab>("color");
   /** pointer over the collapsed rail: the logo becomes the open button */
   const [railHover, setRailHover] = useState(false);
   /** the screen whose layers are listed when nothing on a screen is selected */
   const [layersFrameId, setLayersFrameId] = useState<string | null>(null);
   const [rightW, setRightW] = useState(320);
+  /** The right panel keeps what is in it while it slides shut, and lets go of it once it has. */
+  const [rightKept, setRightKept] = useState(true);
+  /** the button that reopens the right panel, and the one that closes it: closing or opening
+   *  takes away the button that was pressed, so the focus is handed to its counterpart */
+  const reopenRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLSpanElement>(null);
+  const toggleRight = (open: boolean) => {
+    setRightOpen(open);
+    requestAnimationFrame(() => (open ? closeRef : reopenRef).current?.querySelector("button")?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (rightOpen) {
+      setRightKept(true);
+      return;
+    }
+    const id = window.setTimeout(() => setRightKept(false), PANEL_MS + 40);
+    return () => window.clearTimeout(id);
+  }, [rightOpen]);
   const [rightTab, setRightTab] = useState<"edit" | "prompt">("edit");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -585,6 +694,9 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   widthsRef.current = widths;
   const viewRef = useRef(view);
   viewRef.current = view;
+  const reducedMotion = useReducedMotion();
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const previewIdRef = useRef(previewId);
   previewIdRef.current = previewId;
   const leftOpenRef = useRef(leftOpen);
@@ -689,8 +801,9 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
 
   /* ---------- persistence ---------- */
   useEffect(() => {
-    /* The first tab keeps this promise pending for its lifetime. Later tabs get
-       `null` immediately and stay read-only until they are reloaded. Where the
+    /* The first tab on a project keeps this promise pending for its lifetime. Later
+       tabs on the same project get `null` immediately and stay read-only until they
+       are reloaded; a tab on another project is not in their way. Where the
        browser has no locks (an insecure origin, an old WebKit) the editor works
        as it always did, without the guard. */
     if (!navigator.locks) {
@@ -704,7 +817,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     queueMicrotask(() => {
       if (!active) return;
       void navigator.locks
-        .request(DOC_LOCK, { ifAvailable: true }, async (lock) => {
+        .request(lockName(project.meta.id), { ifAvailable: true }, async (lock) => {
           if (!active) return;
           if (!lock) {
             setEditAccess("readonly");
@@ -766,18 +879,15 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     // React's development double-run would otherwise read back its own first save
     if (loadedRef.current) return;
     try {
-      const d = localStorage.getItem(DOC_KEY);
+      const d = project.doc;
       if (d) {
         hadDocRef.current = true;
-        applyDoc(JSON.parse(d) as Partial<Doc>, false);
+        applyDoc(d as Partial<Doc>, false);
         // frame mode is decided by the device (media-query effect), not restored
-      }
-      const before = d ? localStorage.getItem(BEFORE_KEY) : null;
-      if (!d) localStorage.removeItem(BEFORE_KEY);
-      if (before) {
-        const value: unknown = JSON.parse(before);
-        if (isProject(value)) setDraftBefore(value);
-        else localStorage.removeItem(BEFORE_KEY);
+        if (project.before) setDraftBefore(project.before);
+      } else if (project.meta.title) {
+        /* named in the projects list before it was ever opened */
+        setTitle(project.meta.title);
       }
       const u = localStorage.getItem(UI_KEY);
       if (u) {
@@ -887,13 +997,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
 
   useEffect(() => {
     if (!loadedRef.current || editAccess !== "editable") return;
-    try {
-      localStorage.setItem(
-        DOC_KEY,
-        JSON.stringify({ groups, frames, paletteKey, frame, title, brief, promptEdit, promptOptions, customPalette: customPalette ?? undefined, dynamicColor, theme }),
-      );
-    } catch {}
-  }, [editAccess, groups, frames, paletteKey, frame, title, brief, promptEdit, promptOptions, customPalette, dynamicColor, theme]);
+    saver.push({ groups, frames, paletteKey, frame, title, brief, promptEdit, promptOptions, customPalette: customPalette ?? undefined, dynamicColor, theme });
+  }, [saver, editAccess, groups, frames, paletteKey, frame, title, brief, promptEdit, promptOptions, customPalette, dynamicColor, theme]);
 
   useEffect(() => {
     if (!loadedRef.current) return;
@@ -1062,9 +1167,140 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     });
   }, []);
 
-  const fit = useCallback(() => {
+  /* ---------- the camera in motion ---------- */
+  /** the eased move the view is making: where it is heading, and where it has got to. The page
+   *  draws a frame behind, so a move that takes over from this one starts from `at`, not from
+   *  the view last drawn. */
+  const cameraRef = useRef<{ raf: number; to: View; at: View } | null>(null);
+  /** a wheel zoom still closing on its target, the point of the canvas it holds still, and
+   *  where the view has got to */
+  const wheelZoomRef = useRef<{ z: number; px: number; py: number; ease: number; raf: number; last: number; at: View } | null>(null);
+  /** the view as the camera last left it, whichever way it was moving */
+  const cameraAt = () => cameraRef.current?.at ?? wheelZoomRef.current?.at ?? viewRef.current;
+  const stopCamera = useCallback(() => {
+    if (cameraRef.current) cancelAnimationFrame(cameraRef.current.raf);
+    cameraRef.current = null;
+    if (wheelZoomRef.current) cancelAnimationFrame(wheelZoomRef.current.raf);
+    wheelZoomRef.current = null;
+    /* a glide's own easing is a transition on the same transform: left on, it would be
+       restarted by every frame of whatever moves the view next */
+    setCameraEasing(false);
+  }, []);
+  useEffect(() => stopCamera, [stopCamera]);
+
+  /** Eases the view to `to`. The zoom changes by equal ratios over equal times and the point in
+   *  the middle of the canvas travels in a straight line, so a zoom about the middle holds the
+   *  middle still. With reduced motion the view is simply set. */
+  const easeView = useCallback(
+    (to: View) => {
+      const from = cameraAt();
+      stopCamera();
+      const r = canvasRect();
+      if (!r || reducedMotionRef.current || (from.x === to.x && from.y === to.y && from.z === to.z)) {
+        setView(to);
+        return;
+      }
+      const w = r.width / 2;
+      const h = r.height / 2;
+      const c0 = { x: (w - from.x) / from.z, y: (h - from.y) / from.z };
+      const c1 = { x: (w - to.x) / to.z, y: (h - to.y) / to.z };
+      const start = performance.now();
+      const tick = (now: number) => {
+        /* a frame may be stamped a moment before the press that started this: never less than nothing */
+        const at = Math.min(1, Math.max(0, (now - start) / CAMERA_MS));
+        if (at >= 1) {
+          cameraRef.current = null;
+          setView(to);
+          return;
+        }
+        const s = 1 - Math.pow(1 - at, 3);
+        const z = from.z * Math.pow(to.z / from.z, s);
+        const next = { x: w - (c0.x + (c1.x - c0.x) * s) * z, y: h - (c0.y + (c1.y - c0.y) * s) * z, z };
+        setView(next);
+        cameraRef.current = { raf: requestAnimationFrame(tick), to, at: next };
+      };
+      cameraRef.current = { raf: requestAnimationFrame(tick), to, at: from };
+    },
+    [stopCamera],
+  );
+
+  /** Zooms about the middle of the canvas by `factor`, easing there. Presses made while the
+   *  view is still moving add up from where it is heading, not from where it has got to. */
+  const zoomBy = useCallback(
+    (factor: number) => {
+      const r = canvasRect();
+      const base = cameraRef.current?.to ?? viewRef.current;
+      const z = clamp(base.z * factor, MIN_Z, MAX_Z);
+      const w = (r?.width ?? 0) / 2;
+      const h = (r?.height ?? 0) / 2;
+      easeView({ x: w - ((w - base.x) * z) / base.z, y: h - ((h - base.y) * z) / base.z, z });
+    },
+    [easeView],
+  );
+  const zoomByRef = useRef(zoomBy);
+  zoomByRef.current = zoomBy;
+
+  /** A step of zoom from the wheel or a trackpad pinch, about the pointer. The step moves the
+   *  target; the view closes on it frame by frame, so a wheel's notches run together instead
+   *  of jumping, and the point under the pointer stays under it all the way. */
+  const zoomWheel = useCallback(
+    (deltaY: number, cx: number, cy: number) => {
+      const r = canvasRect();
+      if (!r) return;
+      /* where an eased move had got to, if the wheel cuts in on one */
+      const taken = cameraRef.current?.at;
+      if (cameraRef.current) {
+        cancelAnimationFrame(cameraRef.current.raf);
+        cameraRef.current = null;
+      }
+      const going = wheelZoomRef.current;
+      const z = clamp((going?.z ?? (taken ?? viewRef.current).z) * Math.exp(-deltaY * 0.0022), MIN_Z, MAX_Z);
+      if (reducedMotionRef.current) {
+        setZoomAt(z, cx, cy);
+        return;
+      }
+      const px = cx - r.left;
+      const py = cy - r.top;
+      const ease = Math.abs(deltaY) < 30 ? PINCH_EASE_MS : WHEEL_EASE_MS;
+      if (going) {
+        Object.assign(going, { z, px, py, ease });
+        return;
+      }
+      /* the view as this loop last left it, and every view it has set: the page may not have
+         drawn the latest yet, and one of the loop's own must not be mistaken for a move made
+         elsewhere */
+      let v = taken ?? viewRef.current;
+      const mine = new WeakSet<View>([v, viewRef.current]);
+      const state = { z, px, py, ease, raf: 0, last: performance.now(), at: v };
+      const tick = (now: number) => {
+        const drawn = viewRef.current;
+        /* something else moved the view meanwhile, a pan or a pinch: carry on from there */
+        if (!mine.has(drawn)) {
+          v = drawn;
+          mine.add(drawn);
+        }
+        const dt = Math.min(64, Math.max(1, now - state.last));
+        state.last = now;
+        let nz = v.z * Math.pow(state.z / v.z, 1 - Math.exp(-dt / state.ease));
+        const done = Math.abs(Math.log(state.z / nz)) < 0.0015;
+        if (done) nz = state.z;
+        v = { x: state.px - ((state.px - v.x) * nz) / v.z, y: state.py - ((state.py - v.y) * nz) / v.z, z: nz };
+        mine.add(v);
+        state.at = v;
+        setView(v);
+        if (done) wheelZoomRef.current = null;
+        else state.raf = requestAnimationFrame(tick);
+      };
+      state.raf = requestAnimationFrame(tick);
+      wheelZoomRef.current = state;
+    },
+    [setZoomAt],
+  );
+
+  /** the view that shows the whole design */
+  const fitView = useCallback((): View | null => {
     const r = canvasRect();
-    if (!r) return;
+    if (!r) return null;
     const gs = groupsRef.current;
     let x0 = -BEZEL;
     let y0 = -BEZEL - FRAME_LABEL_H;
@@ -1078,10 +1314,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
       y1 = Math.max(...fs.map((f) => frameRect(f).b)) + BEZEL;
     }
     if (frameRef.current === "blank") {
-      if (gs.length === 0) {
-        setView({ x: 48, y: 48, z: 1 });
-        return;
-      }
+      if (gs.length === 0) return { x: 48, y: 48, z: 1 };
       x0 = Infinity;
       y0 = Infinity;
       x1 = -Infinity;
@@ -1102,8 +1335,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     if (mobile) {
       // a phone zooms to the screen's width and starts at its top; the rest scrolls
       const z = clamp((r.width - pad * 2) / (x1 - x0), MIN_Z, MAX_Z);
-      setView({ x: (r.width - (x1 - x0) * z) / 2 - x0 * z, y: top - y0 * z, z });
-      return;
+      return { x: (r.width - (x1 - x0) * z) / 2 - x0 * z, y: top - y0 * z, z };
     }
     const z = clamp(
       Math.min(
@@ -1114,20 +1346,34 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
       MIN_Z,
       MAX_Z,
     );
-    setView({
+    return {
       x: (r.width - (x1 - x0) * z) / 2 - x0 * z,
       y: top + (r.height - top - bottom - (y1 - y0) * z) / 2 - y0 * z,
       z,
-    });
+    };
   }, []);
+  /** shows the whole design at once: a design that has just arrived is simply there */
+  const fit = useCallback(() => {
+    stopCamera();
+    const v = fitView();
+    if (v) setView(v);
+  }, [fitView, stopCamera]);
   const fitRef = useRef(fit);
   fitRef.current = fit;
+  /** the same, eased: the author asked for it and watches the camera go */
+  const fitEased = useCallback(() => {
+    const v = fitView();
+    if (v) easeView(v);
+  }, [fitView, easeView]);
+  const fitEasedRef = useRef(fitEased);
+  fitEasedRef.current = fitEased;
 
   /* touch: two fingers pinch-zoom and pan, cancelling whatever one finger started */
   const onTouchCapture = (e: React.PointerEvent) => {
     if (e.pointerType !== "touch") return;
     touchesRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touchesRef.current.size === 2) {
+      stopCamera();
       const [a, b] = [...touchesRef.current.values()];
       const v = viewRef.current;
       pinchRef.current = {
@@ -1188,18 +1434,15 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
-        setZoomAt(
-          viewRef.current.z * Math.exp(-e.deltaY * 0.0022),
-          e.clientX,
-          e.clientY,
-        );
+        zoomWheel(e.deltaY, e.clientX, e.clientY);
       } else {
+        stopCamera();
         setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [setZoomAt]);
+  }, [zoomWheel, stopCamera]);
 
   /* ---------- rest positions and the magnet ---------- */
   const restPos = useCallback(
@@ -1213,16 +1456,17 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   /** Nearest slot inside the magnetic field with an attraction that ramps
    *  from 0 at the edge to 1 on target. A part only fuses with its own kind. */
   const findSnap = useCallback(
-    (item: Item, left: number, top: number): Snap | null => {
+    (item: Item, left: number, top: number, opts?: { size?: { w: number; h: number }; skip?: Set<string> }): Snap | null => {
       const spec = connectSpecOf(item);
       if (!spec) return null;
       let best: Snap | null = null;
       let bestD = 1;
       for (const g of groupsRef.current) {
         /* a locked run is finished: nothing joins it, so it never moves to make room */
-        if (g.free || g.locked || g.axis !== spec.axis || !g.items[0] || !canJoin(g.items[0], item))
+        if (g.free || g.locked || opts?.skip?.has(g.id) || g.axis !== spec.axis || !g.items[0] || !canJoin(g.items[0], item))
           continue;
-        const sz = sizeRef(item);
+        /* several parts carried as one sequence look for the room the whole sequence takes */
+        const sz = opts?.size ?? sizeRef(item);
         /* across the run, the part and the band it would join are lined up by their middles:
          * a small part carried onto a tall run should still find it, and it takes the run's
          * size as it lands anyway */
@@ -1328,6 +1572,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   useEffect(() => () => flushPending(), [flushPending]);
 
   const startPan = (clientX: number, clientY: number) => {
+    stopCamera();
     const g: Gesture = {
       kind: "pan",
       sx: clientX,
@@ -1376,6 +1621,18 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     e.preventDefault();
     e.stopPropagation();
     flushPending();
+    /* a part pressed inside a larger selection carries the whole selection with it; a plain
+     * click (no travel) still narrows the selection to what was pressed */
+    const unit = new Set(g.free ? g.items.map((it) => it.id) : [item.id]);
+    if (!e.shiftKey && !mobileRef.current && selectedIds.includes(item.id) && selectedIds.some((id) => !unit.has(id))) {
+      setSelectedFrameId(null);
+      setSelectedLinkId(null);
+      setRightTab("edit");
+      const mg: Gesture = { kind: "multi", ids: selectedIds, click: [...unit], sx: e.clientX, sy: e.clientY, moved: false, overBin: false };
+      gestureRef.current = mg;
+      setGesture(mg);
+      return;
+    }
     if (g.free) {
       setSelectedIds((cur) => (e.shiftKey ? [...cur.filter((x) => !g.items.some((it) => it.id === x)), ...g.items.map((it) => it.id)] : g.items.map((it) => it.id)));
       setSelectedFrameId(null);
@@ -1961,6 +2218,10 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
       return;
     }
     if (e.button !== 0) return;
+    /* the box is the editor's own selection: without this the browser also selects the words and
+       icon names it sweeps over, and a press on that selection then drags it out as a picture */
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
     const pt = toWorld(e.clientX, e.clientY);
     const g: Gesture = {
       kind: "marquee",
@@ -2023,7 +2284,10 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   const isGesturing = gesture !== null;
   useEffect(() => {
     if (!isGesturing) return;
-    const move = (e: PointerEvent) => {
+    /* where the pointer last was, so a key pressed while it is still can be read as a move there */
+    let last: { clientX: number; clientY: number } | null = null;
+    const move = (e: { clientX: number; clientY: number; ctrlKey: boolean; metaKey: boolean }) => {
+      last = { clientX: e.clientX, clientY: e.clientY };
       const g = gestureRef.current;
       if (!g) return;
       if (g.kind === "pan") {
@@ -2065,6 +2329,92 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
               y: guide?.y !== undefined ? Math.round(moved.y + guide.y - b.t) : onGrid(moved.y, f?.y ?? 0),
             };
         setGroups((gs) => gs.map((x) => (x.id === g.id ? placed : x)));
+        return;
+      }
+      if (g.kind === "multi") {
+        const z = viewRef.current.z;
+        const dx = (e.clientX - g.sx) / z;
+        const dy = (e.clientY - g.sy) / z;
+        if (!g.moved) {
+          if (Math.hypot(dx, dy) * z < 4) return;
+          g.moved = true;
+          const ids = new Set(g.ids);
+          /* a locked group stays where it is, and the rest of the selection does not move without it */
+          if (groupsRef.current.some((x) => x.locked && x.items.some((it) => ids.has(it.id)))) {
+            g.locked = true;
+            showToast(lockedGroupMsg());
+            return;
+          }
+          /* one undo step for the whole move, taken before anything is lifted out of its run */
+          snapshot();
+          const lifted = liftSelection(groupsRef.current, ids, widthsRef.current, uid);
+          const moving = new Set(lifted.moving);
+          const units = lifted.groups.filter((x) => moving.has(x.id));
+          g.start = units.map((x) => ({ id: x.id, x: x.x, y: x.y }));
+          g.from = new Map(units.map((x) => [x.id, frameOfGroup(x, framesRef.current, widthsRef.current)?.id] as const));
+          g.box = units
+            .map((x) => groupBounds(x, widthsRef.current))
+            .reduce((a, o) => ({ l: Math.min(a.l, o.l), t: Math.min(a.t, o.t), r: Math.max(a.r, o.r), b: Math.max(a.b, o.b) }));
+          const seq = sequenceOf(units, widthsRef.current);
+          const lead = seq && groupBounds(seq.units[0], widthsRef.current);
+          g.seq = seq && lead && { units: seq.units.map((x) => ({ id: x.id, box: groupBounds(x, widthsRef.current) })), items: seq.items, size: sequenceSize(seq.items, seq.units[0].axis, widthsRef.current), lead: { x: lead.l, y: lead.t } };
+          for (const x of lifted.groups) instantRef.current.add(x.id);
+          setGroups(lifted.groups);
+        }
+        if (g.locked || !g.start || !g.box) return;
+        g.overBin = inBin(e.clientX);
+        const b = g.box;
+        const w = b.r - b.l;
+        const h = b.b - b.t;
+        const loose = e.ctrlKey || e.metaKey;
+        const at = new Map(g.start.map((o) => [o.id, o]));
+        for (const o of g.start) instantRef.current.add(o.id);
+        /* parts that can all join one run are drawn to it like a single part is: the run opens a
+         * hole the size of the whole sequence, and the parts line up toward it in their order */
+        const seq = g.seq;
+        const leadAt = seq?.lead;
+        g.snap = seq && leadAt && !loose && !g.overBin ? findSnap(seq.items[0], leadAt.x + dx, leadAt.y + dy, { size: seq.size, skip: new Set(g.start.map((o) => o.id)) }) : null;
+        const host = g.snap ? groupsRef.current.find((x) => x.id === g.snap!.groupId) : undefined;
+        if (seq && g.snap && host && leadAt) {
+          holdGap(host.id, g.snap.index, seq.size.w, seq.size.h);
+          g.guide = null;
+          setGesture({ ...g });
+          const slot = restPos(host, g.snap.index, seq.size);
+          const pull = g.snap.pull;
+          /* each group's place in the line, one gap after the one before it */
+          const line = new Map<string, { x: number; y: number }>();
+          let off = 0;
+          for (const { id, box: r } of seq.units) {
+            const o = at.get(id)!;
+            const tx = host.axis === "x" ? slot.left + off : slot.left;
+            const ty = host.axis === "x" ? slot.top : slot.top + off;
+            off += (host.axis === "x" ? r.r - r.l : r.b - r.t) + GAP;
+            /* from where the pointer carries it toward its place in the line, by the magnet's pull */
+            line.set(id, { x: Math.round(lerp(o.x + dx, o.x + tx - r.l, pull)), y: Math.round(lerp(o.y + dy, o.y + ty - r.t, pull)) });
+          }
+          setGroups((gs) => gs.map((x) => line.get(x.id) ? { ...x, ...line.get(x.id)! } : x));
+          return;
+        }
+        closeGap();
+        /* the selection lines up and settles on the grid as one block, the way a single group does */
+        const guide = loose || g.overBin ? null : guideFor(b.l + dx, b.t + dy, { w, h }, new Set(g.ids));
+        g.guide = guide;
+        setGesture({ ...g });
+        const cx = b.l + dx + w / 2;
+        const cy = b.t + dy + h / 2;
+        const f = framesRef.current.find((fr) => {
+          const r = frameRect(fr);
+          return cx >= r.l && cx <= r.r && cy >= r.t && cy <= r.b;
+        });
+        /* a Ctrl drop keeps the whole pixel the pointer chose, as a single part's does */
+        const mx = loose ? Math.round(dx) : guide?.x !== undefined ? Math.round(guide.x - b.l) : onGrid(b.l + dx, f?.x ?? 0) - b.l;
+        const my = loose ? Math.round(dy) : guide?.y !== undefined ? Math.round(guide.y - b.t) : onGrid(b.t + dy, f?.y ?? 0) - b.t;
+        setGroups((gs) =>
+          gs.map((x) => {
+            const o = at.get(x.id);
+            return o ? { ...x, x: o.x + mx, y: o.y + my } : x;
+          }),
+        );
         return;
       }
       if (g.kind === "frame") {
@@ -2124,14 +2474,54 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
         setGroups((gs) => gs.filter((x) => x.id !== g.id));
         setSelectedIds([]);
       }
+      if (g?.kind === "multi") {
+        if (!g.moved) {
+          setSelectedIds(g.click);
+          return;
+        }
+        if (g.locked || !g.start || !g.from) return;
+        const moving = new Set(g.start.map((o) => o.id));
+        const snap = g.snap;
+        const seq = g.seq;
+        /* held over a run, the sequence joins it where the hole was opened for it */
+        if (snap && seq && !(e.ctrlKey || e.metaKey) && !inBin(e.clientX)) {
+          if (gapTimer.current) clearTimeout(gapTimer.current);
+          setGap(null);
+          instantRef.current.add(snap.groupId);
+          setGroups((gs) => joinRun(gs, moving, snap.groupId, snap.index, seq.items, widthsRef.current));
+          return;
+        }
+        closeGap();
+        /* the whole selection dragged onto the parts panel is deleted, as one group would be */
+        if (inBin(e.clientX)) {
+          setGroups((gs) => gs.filter((x) => !moving.has(x.id)));
+          setSelectedIds([]);
+          return;
+        }
+        const from = g.from;
+        setGroups((gs) => landMoved(gs, moving, from, framesRef.current, widthsRef.current));
+      }
+    };
+    /* Ctrl (or Cmd) pressed or released while the pointer is still: a selection being carried
+       lets go of the run, the guide and the grid (or is free to take them again) right away,
+       not on the next move, so a drop then lands where the pointer is */
+    const onCtrl = (e: KeyboardEvent) => {
+      if ((e.key !== "Control" && e.key !== "Meta") || e.repeat) return;
+      const g = gestureRef.current;
+      if (g?.kind !== "multi" || !g.moved || !last) return;
+      move({ clientX: last.clientX, clientY: last.clientY, ctrlKey: e.ctrlKey, metaKey: e.metaKey });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
+    window.addEventListener("keydown", onCtrl);
+    window.addEventListener("keyup", onCtrl);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
+      window.removeEventListener("keydown", onCtrl);
+      window.removeEventListener("keyup", onCtrl);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGesturing]);
@@ -2593,9 +2983,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
       return;
     setDraftBefore(null);
     setQuickUndo(false);
-    try {
-      localStorage.removeItem(BEFORE_KEY);
-    } catch {}
+    saver.hold(null);
     snapshot();
     setGroups([]);
     setFrames([]);
@@ -2603,8 +2991,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     setSelectedFrameId(null);
   };
 
-  /** Opening a project file replaces the canvas with the same restore path the saved
-   *  document goes through, then starts the editor fresh on it. */
+  /** Puts another design on the canvas through the same restore path the saved document
+   *  goes through, then starts the editor fresh on it. */
   const importDoc = (next: Doc) => {
     hadDocRef.current = true;
     /* the whole document being replaced stays one undo away */
@@ -2612,9 +3000,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     /* whatever was under review is over: a file, a clear or a new arrival replaces it */
     setDraftBefore(null);
     setQuickUndo(false);
-    try {
-      localStorage.removeItem(BEFORE_KEY);
-    } catch {}
+    saver.hold(null);
     applyDoc(next, true);
     if (!mobileRef.current) {
       const nextFrame = next.frame === "blank" ? "blank" : "phone";
@@ -2629,10 +3015,11 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     queueMicrotask(() => fitRef.current());
   };
 
-  /* A link with a design in its hash offers it once the editor is ready to take it,
-     whether the page opened on that link or the link was pasted into this tab. */
+  /* A link pasted into this tab carries a design in its hash. (A page that opens on such a
+     link has already taken the design before the editor is mounted.) A read-only tab can
+     still pass it on: the design opens as a project of its own. */
   useEffect(() => {
-    if (editAccess !== "editable" || typeof window === "undefined") return;
+    if (editAccess === "checking" || typeof window === "undefined") return;
     let active = true;
     const offer = () => {
       if (!hasShareHash(window.location.hash)) return;
@@ -2640,8 +3027,9 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
         if (!active) return;
         if (next) {
           setShareOpen(false);
-          arrive(next);
           clearShareHash();
+          if (editAccess === "editable") receive(next);
+          else pass(next);
         } else {
           clearShareHash();
           showToast(t("invalidProject", getLang()), 3000, "error");
@@ -2657,13 +3045,23 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editAccess]);
 
-  /** Asks the author's own model for a design and puts it on the canvas. The guide it reads
-   *  is the one a coding agent reads (public/agent.md). The replaced design waits in
-   *  `draftBefore` until the author keeps or undoes the draft. */
-  /** A design that arrived from a model or a link takes the canvas with its colours easing
+  /** A design from a link or a file. A project the author has not touched takes it in
+   *  place; one that holds work is left alone, and the design opens as a project of its own. */
+  const receive = (next: Doc) => {
+    if (saver.meta().edited) pass(next);
+    else importDoc(next);
+  };
+  /** hands a design on to become a project of its own, and says so when it could not be kept */
+  const pass = (next: Doc) =>
+    void onArriveRef.current(next).then(
+      (kept) => !kept && showToast(t("saveFailed", getLang()), 5000, "error"),
+      () => showToast(t("saveFailed", getLang()), 5000, "error"),
+    );
+
+  /** A design drafted by the author's own model takes the canvas with its colours easing
    *  over; the design it replaced waits in `draftBefore` until the author keeps or undoes it. */
   const arrive = (next: Doc) => {
-    /* the phone editor has no keep / undo buttons: a link simply opens there, undoable as usual */
+    /* the phone editor has no keep / undo buttons: a draft simply opens there, undoable as usual */
     if (mobileRef.current) {
       importDoc(next);
       return;
@@ -2674,11 +3072,11 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     revealTimer.current = setTimeout(() => setRevealing(false), 900);
     importDoc(next);
     setDraftBefore(before);
-    try {
-      localStorage.setItem(BEFORE_KEY, JSON.stringify(before));
-    } catch {}
+    saver.hold(before);
   };
 
+  /** Asks the author's own model for a design and puts it on the canvas. The guide it reads
+   *  is the one a coding agent reads (public/agent.md). */
   const startDraft = async (idea: string) => {
     setShareOpen(false);
     setDraftBusy(true);
@@ -2702,9 +3100,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   const keepDraft = () => {
     setDraftBefore(null);
     setQuickUndo(true);
-    try {
-      localStorage.removeItem(BEFORE_KEY);
-    } catch {}
+    saver.hold(null);
   };
   const undoDraft = () => {
     if (draftBefore) {
@@ -2853,6 +3249,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   };
 
   const addFrame = () => {
+    /* the view is about to be set on the new screen: an eased move still running must not undo it */
+    stopCamera();
     snapshot();
     const base = framesRef.current[0];
     const f: Frame = {
@@ -3091,6 +3489,35 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     toastTimer.current = window.setTimeout(() => setToast(null), ms);
   };
 
+  /* said at once, then again each minute for as long as writes keep failing: one notice an
+     hour ago is not a warning */
+  const saveFailedAt = useRef(0);
+  saveFailedRef.current = () => {
+    const at = Date.now();
+    if (at - saveFailedAt.current < 60_000) return;
+    saveFailedAt.current = at;
+    showToast(t("saveFailed", getLang()), 5000, "error");
+  };
+  saveOkRef.current = () => {
+    saveFailedAt.current = 0;
+  };
+  /* the author's work has reached storage: the moment to ask the browser to hold on to it,
+     once a visit. A project nobody has changed yet is not work to ask about. */
+  const keepAsked = useRef(false);
+  writtenRef.current = () => {
+    if (keepAsked.current || backend.kind !== "idb" || !saver.meta().edited) return;
+    keepAsked.current = true;
+    void keepStored(smallStorage());
+  };
+  useEffect(() => {
+    if (notice === "unkept") showToast(t("saveFailed", getLang()), 8000, "error");
+    else if (notice === "unsaved" || backend.kind === "memory") showToast(t("storageUnavailable", getLang()), 8000, "error");
+    else if (notice === "arrived") showToast(t("openedAsProject", getLang()), 2600, "check");
+    else if (notice === "missing") showToast(t("projectMissing", getLang()), 3200, "error");
+    else if (notice === "invalid") showToast(t("invalidProject", getLang()), 3000, "error");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const updateAiSettings = (s: AiSettings) => {
     setAiSettings(s);
     saveAiSettings(s);
@@ -3256,79 +3683,9 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     }
   };
 
-  /** the runs of one screen drawn with plain divs: the export layer */
-  const renderExport = (f: Frame) => {
-    const gs = groups.filter((g) => frameOfGroup(g, frames, widths)?.id === f.id);
-    const { w } = frameSizeOf(f);
-    const h = frameLengthOf(f);
-    return (
-      <div
-        data-export={f.id}
-        style={{
-          position: "relative",
-          width: w,
-          height: h,
-          background: p[f.bg ?? "surface"],
-          overflow: "hidden",
-        }}
-      >
-        {gs.map((g) =>
-          g.free ? (
-            ((corners) =>
-            layoutOf(g, widths).map((pl) => (
-              <div key={pl.item.id} style={{ position: "absolute", left: pl.x - f.x, top: pl.y - f.y, zIndex: modalRailOf(g) ? 2 : undefined }}>
-                <M3Static
-                  item={pl.item}
-                  palette={p}
-                  radii={corners.get(pl.item.id)}
-                  style={MEASURED.includes(pl.item.kind) ? undefined : { width: pl.w, height: pl.h }}
-                  screen={{ w, h }}
-                />
-              </div>
-            )))(freeRadii(g, widths))
-          ) : (
-          <div
-            key={g.id}
-            style={{
-              position: "absolute",
-              left: g.x - f.x,
-              top: g.y - f.y,
-              zIndex: modalRailOf(g) ? 2 : undefined,
-              display: "flex",
-              flexDirection: g.axis === "x" ? "row" : "column",
-              alignItems: g.axis === "x" ? "center" : "stretch",
-              gap: GAP,
-            }}
-          >
-            {g.items.map((it, i) => {
-              const conn = connectSpecOf(it);
-              const n = g.items.length;
-              const radii =
-                conn && n > 1
-                  ? runRadii(g.axis, i === 0, i === n - 1, false, false, 0, conn.outer, conn.inner)
-                  : conn
-                    ? uniformRadii(conn.outer)
-                    : baseRadii(it);
-              return (
-                <M3Static
-                  key={it.id}
-                  item={it}
-                  palette={p}
-                  radii={radii}
-                  style={MEASURED.includes(it.kind) ? undefined : { width: sizeOf(it, widths).w, height: sizeOf(it, widths).h }}
-                  screen={{ w, h }}
-                />
-              );
-            })}
-          </div>
-          ),
-        )}
-        {gs.some((g) => modalRailOf(g)) && (
-          <div aria-hidden style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.32)", pointerEvents: "none", zIndex: 1 }} />
-        )}
-      </div>
-    );
-  };
+  const renderExport = (f: Frame) => (
+    <FrameStatic frame={f} frames={frames} groups={groups} widths={widths} palette={p} exportId={f.id} />
+  );
 
   /** the view before the preview opened, restored when it closes */
   const viewBeforePreview = useRef<View | null>(null);
@@ -3347,6 +3704,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   /** the camera glides for a moment: a screen is brought to the center before the
    *  preview opens over it, and the view returns once the preview closes */
   const glide = (v: View) => {
+    stopCamera();
     setCameraEasing(true);
     setView(v);
     window.setTimeout(() => setCameraEasing(false), SETTLE_MS + 40);
@@ -3436,7 +3794,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
           t.isContentEditable);
       if (typing) return;
       // dialogs, the preview and the prompt's full-screen cover own the keyboard while they are up
-      if (confirmClear || pendingImport !== null || shareOpen || previewId !== null || promptCoverUp) return;
+      if (confirmClear || shareOpen || previewId !== null || promptCoverUp) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -3511,9 +3869,9 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
       if (mod) return;
       if (e.key === "v" || e.key === "V") setMode("select");
       if (e.key === "h" || e.key === "H") setMode("hand");
-      if (e.key === "=" || e.key === "+") setZoomAt(viewRef.current.z * 1.2);
-      if (e.key === "-" || e.key === "_") setZoomAt(viewRef.current.z / 1.2);
-      if (e.key === "0") fitRef.current();
+      if (e.key === "=" || e.key === "+") zoomByRef.current(1.2);
+      if (e.key === "-" || e.key === "_") zoomByRef.current(1 / 1.2);
+      if (e.key === "0") fitEasedRef.current();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === " ") setSpaceHeld(false);
@@ -3545,7 +3903,6 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
     selectedFrameId,
     deleteFrame,
     confirmClear,
-    pendingImport,
     shareOpen,
     previewId,
     promptCoverUp,
@@ -4004,8 +4361,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
   };
 
   const showRight = rightOpen && !isMobile;
-  const overBin = (!!drag?.active && drag.overBin) || (gesture?.kind === "group" && gesture.overBin);
-  const guide = drag?.active ? drag.guide : gesture?.kind === "group" && gesture.moved ? (gesture.guide ?? null) : null;
+  const overBin = (!!drag?.active && drag.overBin) || ((gesture?.kind === "group" || gesture?.kind === "multi") && gesture.overBin);
+  const guide = drag?.active ? drag.guide : (gesture?.kind === "group" || gesture?.kind === "multi") && gesture.moved ? (gesture.guide ?? null) : null;
   const visibleWorld = (() => {
     const r = canvasRef.current?.getBoundingClientRect();
     return {
@@ -4192,6 +4549,18 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
             >
               {!leftOpen && railHover ? (
                 <IconBtn icon="left_panel_open" p={p} on onClick={() => setLeftOpen(true)} title={t("openPanel", lang)} size={40} />
+              ) : leftOpen ? (
+                /* with the panel open the mark is a second way out to the projects list: pointed
+                   at, the layers in it turn into the list's own icon */
+                <button
+                  onClick={() => window.location.assign("/projects")}
+                  title={t("projects", lang)}
+                  aria-label={t("projects", lang)}
+                  className="m3e-logo-hit m3-press"
+                  style={{ width: 40, height: 40, flex: "0 0 auto", display: "grid", placeItems: "center", padding: 0, border: "none", borderRadius: 20, background: "transparent", cursor: "pointer" }}
+                >
+                  <LogoSwap p={p} icon="grid_view" />
+                </button>
               ) : (
                 <div
                   onClick={() => !leftOpen && setLeftOpen(true)}
@@ -4200,21 +4569,42 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
                   <Logo size={32} color={p.primary} glyph={p.onPrimary} />
                 </div>
               )}
-              <div style={{ height: 6 }} />
-              {LEFT_TABS.map((tab, i) => (
-                <div key={tab.key} style={{ marginTop: i === 2 || i === 6 ? 10 : 0 }}>
-                  <IconBtn
-                    icon={tab.icon}
-                    p={p}
-                    on={leftOpen && leftTab === tab.key}
-                    onClick={() => {
-                      setLeftTab(tab.key);
-                      setLeftOpen(true);
-                    }}
-                    title={t(tab.title, lang)}
-                    size={44}
-                  />
-                </div>
+              {/* The way out to the projects list is not one of the tabs, and does not look like one:
+                  a squared container of its own, with a little room before the tabs begin. */}
+              <button
+                onClick={() => window.location.assign("/projects")}
+                title={t("projects", lang)}
+                aria-label={t("projects", lang)}
+                className="m3-press"
+                style={{
+                  width: 44,
+                  height: 44,
+                  flex: "0 0 auto",
+                  display: "grid",
+                  placeItems: "center",
+                  marginBottom: 8,
+                  border: "none",
+                  borderRadius: 14,
+                  background: p.surfaceContainerHighest,
+                  color: p.onSurface,
+                  cursor: "pointer",
+                }}
+              >
+                <Icon name="grid_view" size={22} />
+              </button>
+              {LEFT_TABS.map((tab) => (
+                <IconBtn
+                  key={tab.key}
+                  icon={tab.icon}
+                  p={p}
+                  on={leftOpen && leftTab === tab.key}
+                  onClick={() => {
+                    setLeftTab(tab.key);
+                    setLeftOpen(true);
+                  }}
+                  title={t(tab.title, lang)}
+                  size={44}
+                />
               ))}
               <div style={{ flex: 1 }} onClick={() => !leftOpen && setLeftOpen(true)} />
               <LangMenu p={p} onLang={changeLanguage} side="right" size={44} />
@@ -4239,6 +4629,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
                   }}
                 >
                   {t(LEFT_TABS.find((x) => x.key === leftTab)?.title ?? "parts", lang)}
+                  {/* the theme's tab says which of its axes is open */}
+                  {leftTab === "theme" && <span style={{ fontWeight: 500, color: p.onSurfaceVariant }}>{` · ${t(THEME_TABS.find((x) => x.key === themeTab)?.title ?? "colors", lang)}`}</span>}
                 </span>
                 <IconBtn
                   icon="left_panel_close"
@@ -4247,6 +4639,11 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
                   title={t("closePanel", lang)}
                 />
               </div>
+              {leftTab === "theme" && (
+                <div style={{ padding: "10px 12px 2px", flex: "0 0 auto" }}>
+                  <Segmented options={THEME_TABS.map((x) => ({ key: x.key, icon: x.icon, title: t(x.title, lang) }))} value={themeTab} onChange={setThemeTab} p={p} label={t("theme", lang)} />
+                </div>
+              )}
               <div style={{ flex: 1, minHeight: 0 }}>
                 {leftTab === "parts" ? (
                   <PartsPalette
@@ -4260,7 +4657,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
                     onPartPointerDown={onPartPointerDown}
                     onPartActivate={addPart}
                   />
-                ) : leftTab === "color" ? (
+                ) : leftTab === "theme" && themeTab === "color" ? (
                   <ColorPanel
                     p={p}
                     paletteKey={paletteKey}
@@ -4272,11 +4669,11 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
                     theme={theme}
                     onTheme={patchTheme}
                   />
-                ) : leftTab === "shape" ? (
+                ) : leftTab === "theme" && themeTab === "shape" ? (
                   <ShapePanel p={p} theme={theme} onChange={patchTheme} />
-                ) : leftTab === "type" ? (
+                ) : leftTab === "theme" && themeTab === "type" ? (
                   <TypePanel p={p} theme={theme} onChange={patchTheme} />
-                ) : leftTab === "motion" ? (
+                ) : leftTab === "theme" ? (
                   <MotionPanel p={p} theme={theme} onChange={patchTheme} />
                 ) : leftTab === "ai" ? (
                   <AiPanel p={p} settings={aiSettings} onSettings={updateAiSettings} />
@@ -4704,8 +5101,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
             frame={frame}
             onFrame={changeFrame}
             zoom={view.z}
-            onZoom={(z) => setZoomAt(z)}
-            onFit={fit}
+            onZoom={(z) => zoomBy(z / viewRef.current.z)}
+            onFit={fitEased}
             canUndo={pastRef.current.length > 0}
             canRedo={futureRef.current.length > 0}
             onUndo={undo}
@@ -4855,13 +5252,14 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
 
           {!rightOpen && !isMobile && (
             <div
+              ref={reopenRef}
               style={{ position: "absolute", right: 20, top: 20, zIndex: 45 }}
             >
               <IconBtn
                 icon="right_panel_open"
                 p={p}
                 on
-                onClick={() => setRightOpen(true)}
+                onClick={() => toggleRight(true)}
                 title={t("edit", lang)}
                 size={44}
               />
@@ -4870,8 +5268,17 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
         </main>
 
         {/* ---- right: inspector / prompt ---- */}
-        {showRight && (
-          <aside style={{ ...panelStyle, width: rightW }}>
+        {/* The panel slides: its width eases between nothing and its own, and what is in it
+            keeps that own width throughout, so nothing inside is squeezed on the way. It rides
+            the panel's left edge out of view and back. */}
+        {!isMobile && (
+          <aside
+            inert={!rightOpen || undefined}
+            aria-hidden={!rightOpen || undefined}
+            style={{ ...panelStyle, width: rightOpen ? rightW : 0, transition: resizing === "right" || reducedMotion ? undefined : `width ${PANEL_MS}ms cubic-bezier(0.2, 0, 0, 1)` }}
+          >
+          {(rightOpen || rightKept) && (
+          <div style={{ width: rightW, flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" }}>
             <div
               onPointerDown={(e) => {
                 e.preventDefault();
@@ -4917,13 +5324,15 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
               </div>
               {/* the same button in the same spot as the one that reopens the panel, but plain:
                 * the filled look belongs to the one that has to be found over the canvas */}
-              <IconBtn
-                icon="right_panel_close"
-                p={p}
-                size={44}
-                onClick={() => setRightOpen(false)}
-                title={t("closePanel", lang)}
-              />
+              <span ref={closeRef} style={{ display: "contents" }}>
+                <IconBtn
+                  icon="right_panel_close"
+                  p={p}
+                  size={44}
+                  onClick={() => toggleRight(false)}
+                  title={t("closePanel", lang)}
+                />
+              </span>
             </div>
             <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
               {/* what scrolls past the top of the panel dissolves into the band instead of being cut */}
@@ -5011,6 +5420,8 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
                 />
               )}
             </div>
+          </div>
+          )}
           </aside>
         )}
 
@@ -5022,20 +5433,7 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
-            if (file) void readProject(file).then((next) => (next ? setPendingImport(next) : showToast(t("invalidProject", lang), 3000, "error")));
-          }}
-        />
-
-        <ConfirmDialog
-          open={pendingImport !== null}
-          icon="file_open"
-          title={t("replaceProjectTitle", lang)}
-          body={t("replaceProject", lang)}
-          p={p}
-          onCancel={() => setPendingImport(null)}
-          onConfirm={() => {
-            if (pendingImport) importDoc(pendingImport);
-            setPendingImport(null);
+            if (file) void readProject(file).then((next) => (next ? receive(next) : showToast(t("invalidProject", lang), 3000, "error")));
           }}
         />
 
@@ -5124,7 +5522,24 @@ export default function Editor({ initialLang, onReady }: { initialLang: Lang; on
               <p style={{ margin: 0, color: p.onSurfaceVariant, fontSize: 14, lineHeight: 1.5 }}>
                 {t("readOnlyBody", lang)}
               </p>
-              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 24 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 24 }}>
+                <button
+                  className="m3-press"
+                  onClick={() => window.location.assign("/projects")}
+                  style={{
+                    minHeight: 40,
+                    padding: "0 16px",
+                    border: "none",
+                    borderRadius: 20,
+                    background: "transparent",
+                    color: p.primary,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t("projects", lang)}
+                </button>
                 <button
                   autoFocus
                   className="m3-press"

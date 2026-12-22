@@ -8,6 +8,7 @@ const hooks = vi.hoisted(() => ({
   cursor: 0,
   effects: [] as (() => void | (() => void))[],
   present: true,
+  reducedMotion: false,
   peek: false,
   states: [] as unknown[],
   stateCursor: 0,
@@ -32,7 +33,7 @@ vi.mock("react", async (original) => ({
 vi.mock("motion/react", () => ({
   AnimatePresence: "presence",
   motion: { div: "div", button: "button" },
-  useReducedMotion: () => false,
+  useReducedMotion: () => hooks.reducedMotion,
   useIsPresent: () => hooks.present,
   useMotionValue: (value: number) => ({ get: () => value }),
   useTransform: () => 0,
@@ -41,6 +42,7 @@ vi.mock("@/lib/tokens", () => import("../lib/tokens"));
 vi.mock("@/lib/rail", () => import("../lib/rail"));
 vi.mock("@/lib/railView", () => import("../lib/railView"));
 vi.mock("@/lib/tidy", () => import("../lib/tidy"));
+vi.mock("@/lib/timeLive", () => import("../lib/timeLive"));
 vi.mock("@/lib/i18n", async () => ({ ...await import("../lib/i18n"), useLang: () => "en" }));
 vi.mock("./M3Node", () => ({ M3Node: "node", Icon: "icon" }));
 vi.mock("./ui", () => ({ IconBtn: "button" }));
@@ -268,11 +270,11 @@ describe("a label-bearing FAB that folds while the screen scrolls", () => {
         .filter((e) => typeof e.type === "function" && "item" in e.props)
         .map((e) => [(e.props.item as Item).id, (e.props.item as Item).kind]),
     );
-  const scrollBody = (node: unknown, scrollTop: number) => {
+  const scrollBody = (node: unknown, scrollTop: number, scrollHeight = PHONE_H * 2) => {
     const body = elements(node).find((e) => e.props["data-scroll-body"]);
     const onScroll = body?.props.onScroll;
     expect(onScroll).toBeTypeOf("function");
-    (onScroll as (e: { currentTarget: { scrollTop: number } }) => void)({ currentTarget: { scrollTop } });
+    (onScroll as (e: { currentTarget: { scrollTop: number; scrollHeight: number; clientHeight: number } }) => void)({ currentTarget: { scrollTop, scrollHeight, clientHeight: PHONE_H } });
   };
 
   beforeEach(() => {
@@ -283,6 +285,22 @@ describe("a label-bearing FAB that folds while the screen scrolls", () => {
   afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
+  });
+
+  it("derives collapsed props for real FABs without changing the authored document", () => {
+    const realGroups = groups.map((g) => ({ ...g, items: g.items.map((it): Item => it.kind === "extendedFab" ? { ...it, kind: "component", component: "fab", props: { label: it.label, icon: it.icon ?? "" } } : it) }));
+    const base = screenElement();
+    const element = { ...base, props: { ...base.props, frame: long, groups: realGroups } };
+    let tree = renderScreen(element, true);
+    const realFab = (node: unknown) => elements(node).map((e) => e.props.item as Item | undefined).find((it) => it?.kind === "component" && it.id === "fab");
+    expect(realFab(tree)?.props?.collapsed).not.toBe(true);
+    scrollBody(tree, 100);
+    tree = renderScreen(element, false);
+    expect(realFab(tree)?.props?.collapsed).toBe(true);
+    expect(realGroups.find((g) => g.id === "fab")!.items[0].props?.collapsed).toBeUndefined();
+    scrollBody(tree, 50);
+    tree = renderScreen(element, false);
+    expect(realFab(tree)?.props?.collapsed).not.toBe(true);
   });
 
   it("folds when the body scrolls down, stays folded at rest, and unfolds when it scrolls up", () => {
@@ -323,26 +341,215 @@ describe("a label-bearing FAB that folds while the screen scrolls", () => {
     });
   });
 
+  it("unfolds on the first upward scroll through content beyond the authored screen length", () => {
+    const element = screenElement();
+    let tree = treeOf(element, true);
+    const scrollHeight = long.length + 116;
+    scrollBody(tree, PHONE_H + 116, scrollHeight);
+    tree = treeOf(element, false);
+    expect(kinds(tree)).toMatchObject({ "bar-fab": "fab", fab: "fab" });
+    scrollBody(tree, PHONE_H + 80, scrollHeight);
+    tree = treeOf(element, false);
+    expect(kinds(tree)).toMatchObject({ "bar-fab": "extendedFab", fab: "extendedFab" });
+  });
+
   it("never folds on a screen the device holds", () => {
     const element = screenElement();
     const tree = renderScreen({ ...element, props: { ...element.props, frame: { id: "long", name: "Long", x: 0, y: 0 }, groups } });
     expect(elements(tree).some((e) => e.props["data-scroll-body"])).toBe(false);
     expect(kinds(tree).fab).toBe("extendedFab");
   });
+});
 
-  it("derives collapsed props for real FABs without changing the authored document", () => {
-    const realGroups = groups.map((g) => ({ ...g, items: g.items.map((it): Item => it.kind === "extendedFab" ? { ...it, kind: "component", component: "fab", props: { label: it.label, icon: it.icon ?? "" } } : it) }));
-    const base = screenElement();
-    const element = { ...base, props: { ...base.props, frame: long, groups: realGroups } };
-    let tree = renderScreen(element, true);
-    const realFab = (node: unknown) => elements(node).map((e) => e.props.item as Item | undefined).find((it) => it?.kind === "component" && it.id === "fab");
-    expect(realFab(tree)?.props?.collapsed).not.toBe(true);
-    scrollBody(tree, 100);
-    tree = renderScreen(element, false);
-    expect(realFab(tree)?.props?.collapsed).toBe(true);
-    expect(realGroups.find((g) => g.id === "fab")!.items[0].props?.collapsed).toBeUndefined();
-    scrollBody(tree, 50);
-    tree = renderScreen(element, false);
-    expect(realFab(tree)?.props?.collapsed).not.toBe(true);
+describe("navigation bars that hide on scroll", () => {
+  const nav = { ...makeItem("bottomNav"), id: "nav", hideOnScroll: true };
+  const long = { id: "long", name: "Long", x: 0, y: 0, length: PHONE_H * 2 };
+  const groups: Group[] = [
+    { id: "nav-group", x: 0, y: long.length - sizeOf(nav, {}).h, axis: "y", items: [nav, { ...makeItem("fab"), id: "fab" }] },
+    { id: "keep", x: 0, y: 300, axis: "x", items: [{ ...nav, id: "keep", hideOnScroll: false }] },
+    { id: "rail", x: 0, y: 0, axis: "x", items: [{ ...makeItem("navRail"), id: "rail", hideOnScroll: true }] },
+    { id: "fold", x: 200, y: 400, axis: "x", items: [{ ...makeItem("extendedFab"), id: "fold", collapseOnScroll: true }] },
+  ];
+  let element: Element;
+  const render = (fresh = false, props: Record<string, unknown> = {}) => renderScreen({ ...element, props: { ...element.props, frame: long, groups, ...props } }, fresh);
+  const bar = (tree: Element) => elements(tree).find((e) => e.props["data-scroll-nav"] === "nav")!;
+  const pose = (tree: Element) => (bar(tree).props.children as Element).props;
+  const call = (node: Element, event: string, value: unknown = {}) => (node.props[event] as (value: unknown) => void)(value);
+  const body = (tree: Element) => elements(tree).find((e) => e.props["data-scroll-body"])!;
+  const scroll = (tree: Element, top: number, pointer = true, scrollHeight = long.length) => {
+    if (pointer) call(body(tree), "onWheelCapture", { deltaY: 10 });
+    call(body(tree), "onScroll", { currentTarget: { scrollTop: top, scrollHeight, clientHeight: PHONE_H } });
+    return render();
+  };
+  const focusDestination = (tree: Element, focus: { visible: boolean }) => {
+    const destination = {};
+    (tree.props.ref as { current: unknown }).current = {
+      querySelector: (selector: string) => selector === "[data-scroll-nav]:focus-within" || (focus.visible && selector === "[data-scroll-nav] :focus-visible") ? destination : null,
+    };
+    call(bar(tree), "onFocusCapture");
+    return render();
+  };
+
+  beforeEach(() => {
+    hooks.refs = [];
+    hooks.present = true;
+    hooks.reducedMotion = false;
+    element = screenElement();
   });
+  afterEach(() => {
+    hooks.reducedMotion = false;
+  });
+
+  it("hides on scroll down, stays hidden at rest and returns on any scroll up", () => {
+    let tree = render(true);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    tree = scroll(tree, 120);
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    expect(bar(tree).props.style).toMatchObject({ pointerEvents: "none" });
+    call(body(tree), "onScrollEnd");
+    tree = render();
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    tree = scroll(tree, 119);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    expect(bar(tree).props.style).toMatchObject({ pointerEvents: undefined });
+  });
+
+  it("also hides during touch scrolling", () => {
+    const tree = render(true);
+    call(body(tree), "onTouchMoveCapture");
+    expect(pose(scroll(tree, 100, false)).animate).toEqual({ y: "100%" });
+  });
+
+  it("reveals the bar on the first upward scroll through content beyond the authored screen length", () => {
+    const scrollHeight = long.length + 116;
+    let tree = scroll(render(true), PHONE_H + 116, true, scrollHeight);
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    tree = scroll(tree, PHONE_H + 80, true, scrollHeight);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+  });
+
+  it("keeps bars visible for scrolling without direct wheel or touch input", () => {
+    let tree = render(true);
+    tree = scroll(tree, 100, false);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    call(body(tree), "onWheelCapture", { deltaY: 0 });
+    expect(pose(scroll(tree, 200, false)).animate).toEqual({ y: "0%" });
+  });
+
+  it("restores navigation for keyboard use and waits for fresh pointer scrolling to hide again", () => {
+    let tree = scroll(render(true), 120);
+    call(tree, "onKeyDownCapture", { key: "Tab" });
+    tree = scroll(render(), 240, false);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    expect(pose(tree).transition).toMatchObject({ duration: 0 });
+    expect(pose(scroll(tree, 250)).animate).toEqual({ y: "100%" });
+  });
+
+  it("reveals a focused destination immediately and never removes it from the accessibility tree", () => {
+    let tree = scroll(render(true), 120);
+    expect(bar(tree).props["aria-hidden"]).toBeUndefined();
+    expect(bar(tree).props.inert).toBeUndefined();
+    expect(elements(bar(tree)).some((e) => (e.props.item as Item)?.id === "nav")).toBe(true);
+    tree = focusDestination(tree, { visible: true });
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    expect(pose(tree).transition).toMatchObject({ duration: 0 });
+    expect(pose(scroll(tree, 240)).animate).toEqual({ y: "0%" });
+  });
+
+  it("allows hiding after a pointer click leaves a destination focused", () => {
+    let tree = focusDestination(render(true), { visible: false });
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    tree = scroll(tree, 120);
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    expect(pose(scroll(tree, 119)).animate).toEqual({ y: "0%" });
+  });
+
+  it("protects the same focused destination when the user switches to the keyboard", () => {
+    const focus = { visible: false };
+    let tree = scroll(focusDestination(render(true), focus), 120);
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    call(tree, "onKeyDownCapture", { key: "ArrowRight" });
+    focus.visible = true;
+    tree = render();
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+    expect(pose(tree).transition).toMatchObject({ duration: 0 });
+    tree = scroll(tree, 240);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+  });
+
+  it("respects reduced motion", () => {
+    hooks.reducedMotion = true;
+    const tree = scroll(render(true), 120);
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    expect(pose(tree).transition).toMatchObject({ duration: 0 });
+  });
+
+  it.each([PHONE_H * 2, PHONE_H * 2 + 116])("ignores elastic overscroll at either end with content height %s", (scrollHeight) => {
+    const max = scrollHeight - PHONE_H;
+    let tree = scroll(render(true), max, true, scrollHeight);
+    tree = scroll(tree, max + 30, true, scrollHeight);
+    tree = scroll(tree, max + 10, true, scrollHeight);
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    tree = scroll(tree, 0, true, scrollHeight);
+    tree = scroll(tree, -30, true, scrollHeight);
+    tree = scroll(tree, -10, true, scrollHeight);
+    expect(pose(tree).animate).toEqual({ y: "0%" });
+  });
+
+  it("only animates opted-in bars, leaving rails and grouped siblings alone while FABs still fold", () => {
+    const tree = scroll(render(true), 120);
+    expect(elements(tree).filter((e) => e.props["data-scroll-nav"]).map((e) => e.props["data-scroll-nav"])).toEqual(["nav"]);
+    expect(elements(bar(tree)).some((e) => (e.props.item as Item)?.id === "fab")).toBe(false);
+    expect(elements(tree).find((e) => (e.props.item as Item)?.id === "fold")?.props.item).toMatchObject({ kind: "fab" });
+  });
+
+  it("does not hide bars on a screen that does not scroll", () => {
+    const tree = render(true, { frame: { ...long, length: PHONE_H } });
+    expect(elements(tree).some((e) => e.props["data-scroll-nav"] || e.props["data-scroll-body"])).toBe(false);
+  });
+
+  it("takes a FAB floating above the bar down with it and back up", () => {
+    const navH = sizeOf(nav, {}).h;
+    const fab = { ...makeItem("fab"), id: "above" };
+    const above: Group = { id: "above", x: 300, y: long.length - navH - 16 - sizeOf(fab, {}).h, axis: "x", items: [fab] };
+    type Motion = { transform?: string; transition?: string };
+    const fabGroup = (tree: Element) => ({ props: { style: elements(tree).find((e) => e.props["data-preview-group"] === "above")!.props.style as Motion } });
+    let tree = render(true, { groups: [...groups, above] });
+    expect(fabGroup(tree).props.style.transform).toBeUndefined();
+    call(body(tree), "onWheelCapture", { deltaY: 10 });
+    call(body(tree), "onScroll", { currentTarget: { scrollTop: 120, scrollHeight: long.length, clientHeight: PHONE_H } });
+    tree = render(false, { groups: [...groups, above] });
+    expect(fabGroup(tree).props.style.transform).toBe(`translateY(${navH}px)`);
+    expect(fabGroup(tree).props.style.transition).toMatch(/^transform 200ms /);
+    call(body(tree), "onScroll", { currentTarget: { scrollTop: 100, scrollHeight: long.length, clientHeight: PHONE_H } });
+    tree = render(false, { groups: [...groups, above] });
+    expect(fabGroup(tree).props.style.transform).toBeUndefined();
+  });
+
+  it("slides a top app bar up out of the screen and back", () => {
+    const top = { ...makeItem("topAppBar"), id: "top", hideOnScroll: true };
+    const withTop = [...groups, { id: "top-group", x: 0, y: 0, axis: "x" as const, items: [top] }];
+    const topPose = (tree: Element) => (elements(tree).find((e) => e.props["data-scroll-nav"] === "top")!.props.children as Element).props;
+    let tree = render(true, { groups: withTop });
+    expect(topPose(tree).animate).toEqual({ y: "0%" });
+    call(body(tree), "onWheelCapture", { deltaY: 10 });
+    call(body(tree), "onScroll", { currentTarget: { scrollTop: 120, scrollHeight: long.length, clientHeight: PHONE_H } });
+    tree = render(false, { groups: withTop });
+    expect(topPose(tree).animate).toEqual({ y: "-100%" });
+    expect(pose(tree).animate).toEqual({ y: "100%" });
+    call(body(tree), "onScroll", { currentTarget: { scrollTop: 100, scrollHeight: long.length, clientHeight: PHONE_H } });
+    tree = render(false, { groups: withTop });
+    expect(topPose(tree).animate).toEqual({ y: "0%" });
+  });
+
+  it("leaves a FAB in place when the bar beneath it does not hide", () => {
+    const fab = { ...makeItem("fab"), id: "above" };
+    const still = groups.map((g) => (g.id === "nav-group" ? { ...g, items: g.items.map((it) => (it.id === "nav" ? { ...it, hideOnScroll: undefined } : it)) } : g));
+    const above: Group = { id: "above", x: 300, y: long.length - sizeOf(nav, {}).h - 16 - sizeOf(fab, {}).h, axis: "x", items: [fab] };
+    const tree = render(true, { groups: [...still, above] });
+    const style = elements(tree).find((e) => e.props["data-preview-group"] === "above")!.props.style as { transform?: string; transition?: string };
+    expect(style.transform).toBeUndefined();
+    expect(style.transition).toBeUndefined();
+  });
+
 });

@@ -26,6 +26,7 @@ import {
   frameSizeOf,
   frameLengthOf,
   canCollapseFab,
+  hidingBar,
   groupBounds,
   layoutOf,
   paletteOf,
@@ -378,7 +379,7 @@ function jsx(it: Item, c: Ctx, widths: Record<string, number>): string {
 const FILLS: Kind[] = ["slider", "divider", "linearProgress", "select", "textField", "tabs", "card", "listItem"];
 
 /** the pieces of a screen, each run placed where the sketch has it */
-function screenBody(frame: Frame, runs: Group[], c: Ctx, widths: Record<string, number>, pinEdges = true, foldOnScroll = false): string[] {
+function screenBody(frame: Frame, runs: Group[], c: Ctx, widths: Record<string, number>, pinEdges = true, scrollable = false, navDrop = 0): string[] {
   const { h } = frameSizeOf(frame);
   const out: string[] = [];
   for (const run of runs) {
@@ -388,7 +389,12 @@ function screenBody(frame: Frame, runs: Group[], c: Ctx, widths: Record<string, 
     const left = Math.round(at.x - frame.x);
     const body = run.items.map((it) => {
       const source = jsx(it, c, widths);
-      if (!foldOnScroll || !it.collapseOnScroll || !canCollapseFab(it)) return source;
+      const edge = scrollable && hidingBar(it);
+      if (edge) {
+        const offset = edge === "top" ? "-100%" : "100%";
+        return `<div data-scroll-bar="" onFocusCapture={() => setBarsHidden(false)} className="transition-transform motion-spatial-default motion-reduce:transition-none" style={{ translate: barsHidden ? "0 ${offset}" : "0 0", pointerEvents: barsHidden ? "none" : "auto" }}>${source}</div>`;
+      }
+      if (!scrollable || !it.collapseOnScroll || !canCollapseFab(it)) return source;
       const fab = source.replace(/ collapsed(?:=\{[^}]*\}|="[^"]*")?/g, "").replace("<ExtendedFab", `<ExtendedFab collapsed={fabFolded${it.props?.collapsed === true ? " || true" : ""}}`);
       return `<div className="flex justify-end" style={{ width: ${Math.round(sizeOf(it, widths).w)} }}>${fab}</div>`;
     });
@@ -398,7 +404,11 @@ function screenBody(frame: Frame, runs: Group[], c: Ctx, widths: Record<string, 
       const bottom = pinEdges && r === "bottom" && top + sizeOf(first, widths).h > h - 1;
       const pinnedTop = pinEdges && r === "top" && top <= STATUS_BAR_H;
       const anchor = bottom ? "bottom-0" : pinnedTop ? "top-0" : `top-[${top}px]`;
-      out.push(`<div className="absolute inset-x-0 ${anchor}">${body[0]}</div>`);
+      out.push(`<div className="absolute inset-x-0 ${anchor}"${scrollable && hidingBar(first) ? ' style={{ pointerEvents: barsHidden ? "none" : "auto" }}' : ""}>${body[0]}</div>`);
+      continue;
+    }
+    if (navDrop && run.items.some((it) => roleOf(it) === "fab")) {
+      out.push(`<div className="absolute transition-transform motion-spatial-default motion-reduce:transition-none" style={{ left: ${left}, top: ${top}, translate: barsHidden ? "0 ${navDrop}px" : "0 0" }}>${body.join("")}</div>`);
       continue;
     }
     const pos = `absolute left-[${left}px] top-[${top}px]`;
@@ -509,6 +519,7 @@ export function buildCode(doc: Doc, widths: Record<string, number>, onlyFrameId?
     const { w, h } = frameSizeOf(frame);
     const length = frameLengthOf(frame);
     const scrolls = length > h;
+    const hides = scrolls && runs.some((run) => run.items.some(hidingBar));
     const folds = scrolls && runs.some((run) => run.items.some((item) => item.collapseOnScroll && canCollapseFab(item)));
     const name = componentName(frame.name, i, taken);
     let body: string[];
@@ -516,16 +527,26 @@ export function buildCode(doc: Doc, widths: Record<string, number>, onlyFrameId?
       const pinned = runs.filter((run) => pinOf(run, frame, widths));
       const flowing = runs.filter((run) => !pinOf(run, frame, widths));
       const fixed = pinned.map((run) => ({ ...run, y: run.y - (pinOf(run, frame, widths) === "foot" ? length - h : 0), items: run.items.map((item) => roleOf(item) === "rail" ? item.kind === "component" ? { ...item, props: { ...item.props, height: h } } : { ...item, size2: h } : item) }));
-      const content = screenBody(frame, flowing, c, widths, false, folds);
-      const overlays = screenBody(frame, fixed, c, widths, true, folds);
-      const scrollHandler = folds ? ' onScroll={(event) => { const top = event.currentTarget.scrollTop; if (top !== lastScrollTop.current) setFabFolded(top > lastScrollTop.current); lastScrollTop.current = top }}' : "";
+      const nav = fixed.flatMap((run) => run.items).find((it) => hidingBar(it) === "bottom");
+      const content = screenBody(frame, flowing, c, widths, false, true);
+      const overlays = screenBody(frame, fixed, c, widths, true, true, nav ? sizeOf(nav, widths).h : 0);
+      const actions = [
+        folds && "setFabFolded(top > lastScrollTop.current)",
+        hides && "setBarsHidden(pointerScroll.current && top > lastScrollTop.current && !event.currentTarget.parentElement?.querySelector('[data-scroll-bar] :focus-visible'))",
+      ].filter(Boolean).join("; ");
+      const scrollHandler = actions ? ` onScroll={(event) => { const el = event.currentTarget; const top = Math.max(0, Math.min(el.scrollTop, el.scrollHeight - el.clientHeight)); if (top !== lastScrollTop.current) { ${actions} }; lastScrollTop.current = top }}` : "";
       body = [`<div role="region" aria-label=${str(`${frame.name || "Screen"} content`)} tabIndex={0} className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain"${scrollHandler}><div className="relative" style={{ height: ${length} }}>${content.join("")}</div></div>`, ...overlays];
     } else body = screenBody(frame, runs, c, widths);
     const bg = frame.bg ? `bg-${role(frame.bg)}` : "bg-surface";
-    const open = `<div className=${str(`relative overflow-hidden ${bg} w-[${w}px] h-[${h}px]`)}>`;
+    const input = hides ? " onWheelCapture={() => { pointerScroll.current = true }} onTouchStartCapture={() => { pointerScroll.current = true }} onKeyDownCapture={() => { pointerScroll.current = false; setBarsHidden(false) }}" : "";
+    const open = `<div className=${str(`relative overflow-hidden ${bg} w-[${w}px] h-[${h}px]`)}${input}>`;
     const inner = [open, ...body, "</div>"].join("");
-    if (folds) c.imports.set("react", new Set(["useRef", "useState"]));
-    const state = folds ? "  const [fabFolded, setFabFolded] = useState(false)\n  const lastScrollTop = useRef(0)\n" : "";
+    if (folds || hides) c.imports.set("react", new Set(["useRef", "useState"]));
+    const state = [
+      folds && "  const [fabFolded, setFabFolded] = useState(false)\n",
+      hides && "  const [barsHidden, setBarsHidden] = useState(false)\n  const pointerScroll = useRef(false)\n",
+      (folds || hides) && "  const lastScrollTop = useRef(0)\n",
+    ].filter(Boolean).join("");
     return `export function ${name}() {\n${state}  return (\n${pretty(inner, 2)}\n  )\n}`;
   });
 

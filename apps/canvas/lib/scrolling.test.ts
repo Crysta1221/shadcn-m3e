@@ -50,6 +50,10 @@ describe("long screens with real components", () => {
     const doc = real ? converted() : scrollingDoc();
     const { code } = buildCode(doc, {});
     expect(code).toContain('overflow-y-auto');
+    expect(code).toContain('"0 -100%"');
+    expect(code).toContain('"0 100%"');
+    expect(code).toContain('onFocusCapture');
+    expect(buildPrompt(doc, {}, undefined, "en")).toContain("200 ms");
     expect(code).toContain('height: 1784');
     expect(code).toContain('collapsed={fabFolded}');
     expect(code).toContain('setFabFolded(top > lastScrollTop.current)');
@@ -59,6 +63,7 @@ describe("long screens with real components", () => {
     expect(prompt).toContain('scrolls down');
     doc.frames[0].length = undefined;
     expect(buildCode(doc, {}).code).not.toContain('setFabFolded');
+    expect(buildCode(doc, {}).code).not.toContain('setBarsHidden');
     expect(buildPrompt(doc, {}, undefined, "en")).not.toContain('scrolls down');
   });
 });
