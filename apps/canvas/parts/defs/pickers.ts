@@ -70,6 +70,30 @@ export const pickers: PartDef[] = [
     },
   },
   {
+    slug: "scroll-field",
+    name: "Scroll field",
+    category: "Pickers",
+    icon: "unfold_more",
+    w: 100,
+    h: 120,
+    props: [
+      { key: "label", label: "Label", kind: "text", default: "Value" },
+      { key: "max", label: "Maximum", kind: "number", default: 59, min: 1, max: 999, step: 1 },
+      { key: "value", label: "Value", kind: "number", default: 7, min: 0, max: 999, step: 1 },
+      { key: "loop", label: "Loop", kind: "bool", default: false },
+      { key: "size", label: "Size", kind: "enum", default: "sm", options: ["sm", "md", "lg"] },
+    ],
+    tree: (p) => {
+      // Imported values may bypass the inspector's bounds. Limit the number of rendered rows.
+      const max = Math.max(1, Math.min(999, Math.round(p.n("max"))));
+      return h("ScrollField", {
+        label: p.s("label") || "Value",
+        defaultValue: Math.max(0, Math.min(max, Math.round(p.n("value")))),
+        max, loop: p.b("loop") || undefined, size: p.s("size"),
+      });
+    },
+  },
+  {
     slug: "time-picker",
     name: "Time picker",
     category: "Pickers",
@@ -81,7 +105,7 @@ export const pickers: PartDef[] = [
       { key: "hours", label: "Hours", kind: "number", default: 9, min: 0, max: 23, step: 1 },
       { key: "minutes", label: "Minutes", kind: "number", default: 30, min: 0, max: 59, step: 1 },
       { key: "hour24", label: "24-hour clock", kind: "bool", default: false },
-      { key: "mode", label: "Mode", kind: "enum", default: "dial", options: ["dial", "input"] },
+      { key: "mode", label: "Mode", kind: "enum", default: "dial", options: ["dial", "input", "scroll"] },
       { key: "width", label: "Width", kind: "number", default: 328, min: 296, max: 560, step: 4, unit: "px" },
     ],
     tree: (p) =>
@@ -89,7 +113,7 @@ export const pickers: PartDef[] = [
         title: p.s("title") || undefined,
         defaultValue: { hours: Math.round(p.n("hours")), minutes: Math.round(p.n("minutes")) },
         hour24: p.b("hour24") || undefined,
-        mode: p.s("mode") === "input" ? "input" : undefined,
+        defaultMode: p.s("mode") === "dial" ? undefined : p.s("mode"),
         style: { width: Math.round(p.n("width")) },
       }),
   },

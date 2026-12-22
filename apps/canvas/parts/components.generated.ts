@@ -56,6 +56,7 @@ import * as m_questionnaire from "@/components/m3e/questionnaire";
 import * as m_radioGroup from "@/components/m3e/radio-group";
 import * as m_resizable from "@/components/m3e/resizable";
 import * as m_scrollArea from "@/components/m3e/scroll-area";
+import * as m_scrollField from "@/components/m3e/scroll-field";
 import * as m_search from "@/components/m3e/search";
 import * as m_select from "@/components/m3e/select";
 import * as m_separator from "@/components/m3e/separator";
@@ -139,6 +140,7 @@ export const MODULES: Record<string, Record<string, unknown>> = {
   "radio-group": m_radioGroup,
   "resizable": m_resizable,
   "scroll-area": m_scrollArea,
+  "scroll-field": m_scrollField,
   "search": m_search,
   "select": m_select,
   "separator": m_separator,

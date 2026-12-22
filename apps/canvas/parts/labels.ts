@@ -79,6 +79,7 @@ export const PART_NAMES: Record<string, Labels> = {
   // pickers
   calendar: { ja: "カレンダー", zh: "日历", ko: "캘린더" },
   "date-picker": { ja: "日付ピッカー", zh: "日期选择器", ko: "날짜 선택기" },
+  "scroll-field": { ja: "スクロールフィールド", zh: "滚动字段", ko: "스크롤 필드" },
   "time-picker": { ja: "時刻ピッカー", zh: "时间选择器", ko: "시간 선택기" },
   // selection
   switch: { ja: "スイッチ", zh: "开关", ko: "스위치" },
@@ -103,6 +104,11 @@ export const PART_NAMES: Record<string, Labels> = {
 /** prop labels and enum option labels shared across parts, by their English text */
 export const COMMON_LABELS: Record<string, Labels> = {
   // prop labels
+  "People chips": { ja: "人物チップ", zh: "人物标签", ko: "사용자 칩" },
+  Expressive: { ja: "エクスプレッシブ", zh: "表现力风格", ko: "표현형" },
+  Maximum: { ja: "最大値", zh: "最大值", ko: "최댓값" },
+  Loop: { ja: "ループ", zh: "循环", ko: "반복" },
+  scroll: { ja: "スクロール", zh: "滚动", ko: "스크롤" },
   Width: { ja: "幅", zh: "宽度", ko: "너비" },
   Height: { ja: "高さ", zh: "高度", ko: "높이" },
   Size: { ja: "サイズ", zh: "尺寸", ko: "크기" },
