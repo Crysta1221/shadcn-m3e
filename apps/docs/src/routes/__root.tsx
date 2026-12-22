@@ -22,6 +22,7 @@ import {
   DocsSearchButton,
   DocsSearchProvider,
 } from "@/docs/search"
+import { PLAYGROUND_ORIGIN } from "@/docs/site"
 
 const NAV = [
   { to: "/", icon: "home", label: "Home" },
@@ -34,6 +35,19 @@ const NAV = [
 
 /** a navigation bar holds at most five destinations: Home is the logo in the header there */
 const BAR_NAV = NAV.filter((n) => n.to !== "/")
+
+function destination(to: (typeof NAV)[number]["to"]) {
+  return to === "/playground" ? (
+    <a
+      aria-label="Playground (opens in a new tab)"
+      href={PLAYGROUND_ORIGIN}
+      target="_blank"
+      rel="noopener noreferrer"
+    />
+  ) : (
+    <Link to={to} />
+  )
+}
 
 function ColorModeToggle() {
   const { resolvedMode, toggleMode } = useColorMode()
@@ -119,7 +133,7 @@ function Root() {
               icon={n.icon}
               label={n.label}
               active={active(n.to)}
-              render={<Link to={n.to} />}
+              render={destination(n.to)}
             />
           ))}
         </NavigationRail>
@@ -138,7 +152,7 @@ function Root() {
               icon={n.icon}
               label={n.label}
               active={active(n.to)}
-              render={<Link to={n.to} />}
+              render={destination(n.to)}
             />
           ))}
         </NavigationBar>

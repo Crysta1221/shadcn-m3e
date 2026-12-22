@@ -12,7 +12,7 @@ import { CodeBlock } from "./code-block"
 import { CommandBlock } from "./command-block"
 import type { CodeLang } from "./highlighter"
 import { slugify } from "./markdown-utils"
-import { SITE_ORIGIN } from "./site"
+import { PLAYGROUND_ORIGIN, SITE_ORIGIN } from "./site"
 
 const LANGS = new Set<string>(["tsx", "css", "bash", "json", "text"])
 const ALIAS: Record<string, CodeLang> = {
@@ -90,6 +90,17 @@ const components: MarkdownComponents = {
   a: ({ href = "", children }) => {
     const cls =
       "text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+    if (href === "/playground")
+      return (
+        <a
+          href={PLAYGROUND_ORIGIN}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cls}
+        >
+          {children}
+        </a>
+      )
     if (href.startsWith("/") && !href.startsWith("//"))
       return (
         <Link to={href} className={cls}>
