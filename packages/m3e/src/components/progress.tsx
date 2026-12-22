@@ -16,6 +16,8 @@ const THICKNESS = 4
 const AMPLITUDE = 3
 const WAVELENGTH = 40
 const INDETERMINATE_WAVELENGTH = 20
+// Compose LinearProgressIndicatorTokens.TrackActiveSpace (Space50).
+const TRACK_GAP = 4
 
 type Variant = "flat" | "wavy"
 
@@ -61,6 +63,7 @@ function Progress({
   className,
   children,
   value,
+  min = 0,
   max = 100,
   variant = "flat",
   thickness,
@@ -69,6 +72,7 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       value={value}
+      min={min}
       max={max}
       data-slot="progress"
       data-variant={variant}
@@ -79,6 +83,7 @@ function Progress({
       <ProgressTrack
         variant={variant}
         value={value}
+        min={min}
         max={max}
         thickness={thickness}
       />
@@ -90,12 +95,14 @@ function ProgressTrack({
   className,
   variant = "flat",
   value,
+  min = 0,
   max = 100,
   thickness,
   ...props
 }: ProgressPrimitive.Track.Props & {
   variant?: Variant
   value?: number | null
+  min?: number
   max?: number
   /** track height in px (the wave scales with it) */
   thickness?: number
@@ -107,8 +114,11 @@ function ProgressTrack({
   const amplitude = AMPLITUDE * (t / THICKNESS)
   const height = wavy ? t + amplitude * 2 : t
   const indeterminate = value == null
-  const fraction = indeterminate ? 0 : Math.min(1, Math.max(0, value / max))
-  const maskId = React.useId()
+  const fraction =
+    indeterminate || max <= min
+      ? 0
+      : Math.min(1, Math.max(0, (value - min) / (max - min)))
+  const maskId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "")
 
   return (
     <ProgressPrimitive.Track
@@ -122,16 +132,21 @@ function ProgressTrack({
         wavy ? (
           <svg width={width} height={height} className="block" aria-hidden>
             <defs>
-              <mask id={maskId} maskUnits="userSpaceOnUse">
-                <rect
-                  className="m3-progress-bar-1"
-                  height={height}
-                  fill="white"
-                />
-                <rect
-                  className="m3-progress-bar-2"
-                  height={height}
-                  fill="white"
+              <g id={`bars-${maskId}`}>
+                <rect className="m3-progress-bar-1" height={height} />
+                <rect className="m3-progress-bar-2" height={height} />
+              </g>
+              <mask id={`wave-${maskId}`} maskUnits="userSpaceOnUse">
+                <use href={`#bars-${maskId}`} fill="white" />
+              </mask>
+              <mask id={`track-${maskId}`} maskUnits="userSpaceOnUse">
+                <rect width={width} height={height} fill="white" />
+                {/* The stroke extends half its width beyond each moving edge. */}
+                <use
+                  href={`#bars-${maskId}`}
+                  fill="black"
+                  stroke="black"
+                  strokeWidth={2 * TRACK_GAP}
                 />
               </mask>
             </defs>
@@ -140,11 +155,12 @@ function ProgressTrack({
               width={width}
               height={t}
               rx={t / 2}
+              mask={`url(#track-${maskId})`}
               className="fill-secondary-container"
             />
             <path
               d={wavePath(width, INDETERMINATE_WAVELENGTH, amplitude, t)}
-              mask={`url(#${CSS.escape(maskId)})`}
+              mask={`url(#wave-${maskId})`}
               className="fill-none stroke-primary"
               strokeWidth={t}
               strokeLinecap="round"

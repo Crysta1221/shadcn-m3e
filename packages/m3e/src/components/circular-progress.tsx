@@ -67,7 +67,8 @@ function wavyArc(
   if (start === end) endRad = startRad
   else if (endRad < startRad) endRad += Math.PI * 2
   const total = endRad - startRad
-  const waveCount = (2 * Math.PI * c.r) / WAVELENGTH
+  // A rotating full circle needs an integral number of waves at the seam.
+  const waveCount = Math.max(1, Math.round((2 * Math.PI * c.r) / WAVELENGTH))
   const phase = (Math.PI / 2) * (waveCount - 1)
   let d = ""
   for (let i = 0; i <= steps; i++) {
@@ -117,24 +118,28 @@ function CircularProgress({
   ...props
 }: CircularProgressProps) {
   const wavy = variant === "wavy"
-  const diameter = size ?? (wavy ? 48 : 40)
+  const diameter = Math.max(1, size ?? (wavy ? 48 : 40))
   const stroke = Math.min(
     Math.max(1, Math.round(thickness ?? STROKE)),
     maxRingThickness(diameter)
   )
-  const g: Geometry = {
-    diameter,
-    stroke,
-    amplitude: wavy ? AMPLITUDE * (stroke / STROKE) : 0,
-  }
-  const indeterminate = value == null
-  const maskId = React.useId()
+  const g = React.useMemo(
+    () => ({
+      diameter,
+      stroke,
+      amplitude: wavy ? AMPLITUDE * (stroke / STROKE) : 0,
+    }),
+    [diameter, stroke, wavy]
+  )
+  const indeterminate = value == null || max <= 0
+  const maskId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "")
   const activeRef = React.useRef<SVGPathElement>(null)
   const trackRef = React.useRef<SVGPathElement>(null)
 
   // wavy indeterminate: sweep driven per frame
   React.useEffect(() => {
     if (!(wavy && indeterminate)) return undefined
+    const motion = matchMedia("(prefers-reduced-motion: reduce)")
     let frame = 0
     const t0 = performance.now()
     const tick = (now: number) => {
@@ -144,13 +149,19 @@ function CircularProgress({
         "d",
         arc(g, { start: sweep, gap: g.stroke })
       )
-      frame = requestAnimationFrame(tick)
+      if (!motion.matches) frame = requestAnimationFrame(tick)
     }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-    // geometry only depends on these
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wavy, indeterminate, diameter])
+    const update = () => {
+      cancelAnimationFrame(frame)
+      tick(motion.matches ? t0 : performance.now())
+    }
+    update()
+    motion.addEventListener("change", update)
+    return () => {
+      motion.removeEventListener("change", update)
+      cancelAnimationFrame(frame)
+    }
+  }, [wavy, indeterminate, g])
 
   const minDegrees = sizeToDegrees(g, g.stroke * 2)
   let degrees = indeterminate
@@ -229,7 +240,7 @@ function CircularProgress({
         )}
         {degrees > 0 &&
           (amplitude > 0 ? (
-            <g mask={`url(#${CSS.escape(maskId)})`}>
+            <g mask={`url(#${maskId})`}>
               <path
                 d={wavyArc(g, { amplitude })}
                 fill="none"
@@ -267,8 +278,10 @@ function CircularProgress({
     <div
       role="progressbar"
       aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={indeterminate ? undefined : value}
+      aria-valuemax={max > 0 ? max : 100}
+      aria-valuenow={
+        indeterminate ? undefined : Math.min(max, Math.max(0, value))
+      }
       data-slot="circular-progress"
       data-variant={variant}
       className={cn(
