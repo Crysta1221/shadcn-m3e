@@ -168,6 +168,15 @@ import { M3ThemeScope } from "@/components/m3e/m3-theme-scope"
 
 Light and dark still follow the page. Anything that uses the M3 roles picks the scope up; the shadcn aliases (`bg-background`, `bg-muted`) stay on the page theme.
 
+Portals use the colors of their DOM container. To keep dialogs and menus in a
+scope, give `PortalContainer` an element inside `M3ThemeScope`. Pass `null` while
+that element mounts. Without a container provider, overlays use the page theme.
+Mount a single snackbar host per application.
+
+Use one root theme provider per document. A new color selection or reset
+supersedes a pending image extraction. A preview belongs to its mounted image
+picker, so leaving that picker discards pending results.
+
 ## Using the colors
 
 Colors are CSS variables and Tailwind classes; see [Color](/docs/color) for the roles.

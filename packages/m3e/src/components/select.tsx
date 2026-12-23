@@ -184,7 +184,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-11 w-full cursor-default items-center gap-3 rounded-xs py-2 pr-10 pl-4 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md data-highlighted:bg-on-surface/10 data-[selected]:rounded-md data-[selected]:bg-tertiary-container data-[selected]:text-on-tertiary-container data-[selected]:data-highlighted:bg-[color-mix(in_srgb,var(--md-sys-color-on-tertiary-container)_10%,var(--md-sys-color-tertiary-container))] data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex min-h-(--m3-target-size) w-full cursor-default items-center gap-3 rounded-xs py-2 pr-10 pl-4 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md data-highlighted:bg-on-surface/10 data-[selected]:rounded-md data-[selected]:bg-tertiary-container data-[selected]:text-on-tertiary-container data-[selected]:data-highlighted:bg-[color-mix(in_srgb,var(--md-sys-color-on-tertiary-container)_10%,var(--md-sys-color-tertiary-container))] data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}

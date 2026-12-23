@@ -643,6 +643,19 @@
   }
 }
 
+/* Bottom placement only. The popup still owns scrolling and swipe behavior.
+   https://m3.material.io/components/bottom-sheets/specs */
+@utility m3-bottom-sheet {
+  margin-inline: auto;
+  max-width: 640px;
+  max-height: calc(100% - 72px);
+
+  @media (width > 640px) {
+    max-width: min(640px, 100% - 112px);
+    max-height: calc(100% - 56px);
+  }
+}
+
 @utility motion-sheet {
   transition:
     translate var(--md-sys-motion-spring-default-spatial-duration)
