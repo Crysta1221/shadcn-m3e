@@ -22,7 +22,7 @@ They set `transition-timing-function` and `transition-duration`; add the propert
 
 ## How the Web curves are generated
 
-`bun run gen:tokens` writes the [Material Web conversion table](https://m3.material.io/styles/motion/overview/specs) to `packages/m3e/src/styles/m3e.generated.css`. Each spring role maps to a cubic Bézier curve and duration. CSS transitions do not preserve the velocity of a physical spring when interrupted.
+`bun run gen:tokens` writes the [M3E Web motion conversion table](https://m3.material.io/styles/motion/overview/specs) to `packages/m3e/src/styles/m3e.generated.css`. Each spring role maps to a cubic Bézier curve and duration. CSS transitions do not preserve the velocity of a physical spring when interrupted.
 
 | Spring                        | Expressive        | Standard          |
 | ----------------------------- | ----------------- | ----------------- |
@@ -43,14 +43,17 @@ Expressive is the default. Standard has less overshoot, a better fit for dense o
 
 ## Reduced motion
 
-Springs that overshoot are the first thing to remove for people who ask for less motion:
+When `prefers-reduced-motion: reduce` is active, `m3e.css` shortens transitions and animations to `1ms`, removes indeterminate progress chase motion and checkbox exit delays, and disables smooth scrolling. Interactive helpers also honor it directly: `Ripple` collapses its grow duration to `1ms`, and standard `ButtonGroup` / `ToggleGroup` skip press width expansion.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    --md-sys-motion-spring-fast-spatial: linear;
-    --md-sys-motion-spring-default-spatial: linear;
-    --md-sys-motion-spring-slow-spatial: linear;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }
 ```

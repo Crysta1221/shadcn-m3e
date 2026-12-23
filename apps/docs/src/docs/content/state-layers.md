@@ -35,7 +35,7 @@ Components set `data-press` while a pointer or activation key is held. Release, 
 </button>
 ```
 
-A pointer press starts it at once, Space holds it until the key is released, Enter holds it for the minimum time.
+A pointer press, Space or Enter sets `data-press` until release, cancellation, focus loss or replacement. For the ripple visual itself, Space holds until key release while Enter triggers on click, each keeping the 225ms minimum display time.
 
 ## Ripple
 

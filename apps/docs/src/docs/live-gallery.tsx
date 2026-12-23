@@ -21,7 +21,7 @@ for (const path of Object.keys(examples).toSorted()) {
 }
 samples.set("sidebar", [() => import("./showcases/01-sidebar-layout")])
 
-// eslint-disable-next-line react-refresh/only-export-components
+// eslint-disable-next-line react-refresh/only-export-components -- catalog metadata is imported alongside the preview adapter
 export const catalog = CATEGORIES.flatMap((category) =>
   DOCS.filter((doc) => doc.category === category).map(
     ({ slug, name, icon }) => {
@@ -100,8 +100,8 @@ export function GalleryIcon({ name }: { name: string }) {
   return <Icon name={name} size={20} />
 }
 
-// Eva also runs this adapter against the pinned upstream provider, which
-// does not restore the document when the preview unmounts.
+// External comparison hosts also run this adapter against the pinned upstream
+// provider, which does not restore the document when the preview unmounts.
 export function GalleryProvider({ children }: { children: React.ReactNode }) {
   React.useInsertionEffect(() => {
     const root = document.documentElement

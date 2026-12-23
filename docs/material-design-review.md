@@ -36,7 +36,7 @@ The [Web conversion table](https://m3.material.io/styles/motion/overview/specs)
 pairs cubic curves with durations for uninterrupted movement. It does not
 guarantee velocity continuity during gestures or reversals.
 
-The Eva catalog compares the unmodified library at `825afd9` with the
+The comparison catalog compares the unmodified library at `825afd9` with the
 working tree, which uses Google's Web conversion by default and separates
 press state from ripple timing. The conversion covers the six CSS motion
 roles in each scheme. Timers for
