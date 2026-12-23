@@ -36,16 +36,20 @@ export function useImageTheme() {
   const [error, setError] = React.useState<string | null>(null)
   const mounted = React.useRef(false)
   const current = React.useRef<ResolvedImage | null>(null)
-  const pending = React.useRef<AbortSignal | null>(null)
+  const pending = React.useRef<(() => void) | null>(null)
 
-  // A hidden Activity retains callbacks after releasing its preview URL.
+  // Activity retains state and callbacks across cleanup. Invalidate the work
+  // and clear only the preview URLs we own, keeping the extracted swatches.
   React.useLayoutEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
-      pending.current = null
-      current.current?.release()
-      current.current = null
+      pending.current?.()
+      if (current.current) {
+        current.current.release()
+        current.current = null
+        setPreview(null)
+      }
     }
   }, [])
 
@@ -59,31 +63,38 @@ export function useImageTheme() {
       if (!mounted.current) return null
       const signal = beginColorSelection()
       if (signal.aborted) return null
-      pending.current = signal
-      const active = () =>
-        mounted.current && !signal.aborted && pending.current === signal
+      let candidate: ResolvedImage | undefined
       const finish = () => {
-        if (pending.current === signal) {
+        if (pending.current === finish) {
+          signal.removeEventListener("abort", finish)
+          candidate?.release()
           pending.current = null
           setLoading(false)
         }
       }
+      pending.current = finish
+      const active = () => pending.current === finish && !signal.aborted
       signal.addEventListener("abort", finish, { once: true })
       setLoading(true)
       setError(null)
-      let candidate: ResolvedImage | undefined
       try {
         candidate = await resolveImage(image)
-        if (!active()) return null
+        if (!active()) {
+          candidate.release()
+          return null
+        }
         const found = await extractSwatches(candidate.src)
         if (!active()) return null
         const source = sourceFromSwatches(found, options.primary)
         if (!source) throw new Error("No colors found in that image")
 
-        current.current?.release()
-        current.current = candidate
+        // Reapplying our own preview borrows the URL from the original handle.
+        if (current.current?.previewUrl !== candidate.previewUrl) {
+          current.current?.release()
+          current.current = candidate.owned ? candidate : null
+        }
+        setPreview(candidate.previewUrl)
         candidate = undefined
-        setPreview(current.current.previewUrl)
         setSwatches(found)
         updateTheme({ source, variant: "image" })
         return { swatches: found, source }
@@ -96,8 +107,6 @@ export function useImageTheme() {
           )
         return null
       } finally {
-        candidate?.release()
-        signal.removeEventListener("abort", finish)
         finish()
       }
     },

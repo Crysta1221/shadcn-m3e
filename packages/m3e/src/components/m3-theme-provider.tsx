@@ -1,9 +1,12 @@
+// The registry ships the provider and its context hooks together.
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 
 import {
   BASELINE_SEED,
-  CONTRAST_LEVELS,
+  isContrastLevel,
+  isHexColor,
+  isOneOf,
   SCHEME_VARIANTS,
   SPEC_VERSIONS,
   themeCss,
@@ -60,7 +63,6 @@ const M3ThemeContext = React.createContext<
 >(undefined)
 
 const STYLE_ID = "m3-theme"
-const HEX = /^#[0-9a-f]{6}$/i
 
 function load(key: string | null, fallback: M3Theme): M3Theme | null {
   if (key === null) return null
@@ -69,17 +71,30 @@ function load(key: string | null, fallback: M3Theme): M3Theme | null {
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== "object" || parsed === null) return null
-    const t: M3Theme = { ...fallback, ...parsed }
-    if (!SCHEME_VARIANTS.includes(t.variant)) t.variant = fallback.variant
-    if (!SPEC_VERSIONS.includes(t.spec)) t.spec = fallback.spec
-    if (!(t.contrast in CONTRAST_LEVELS)) t.contrast = fallback.contrast
-    if (typeof t.source?.primary !== "string" || !HEX.test(t.source.primary))
-      t.source = fallback.source
-    if (t.motion !== "expressive" && t.motion !== "standard")
-      t.motion = fallback.motion
-    if (!Number.isFinite(t.shapeScale) || t.shapeScale < 0)
-      t.shapeScale = fallback.shapeScale
-    return t
+    const t = { ...fallback, ...parsed }
+    let source = fallback.source
+    if (isHexColor(t.source?.primary)) {
+      source = { primary: t.source.primary }
+      for (const name of ["secondary", "tertiary", "neutral"] as const) {
+        const swatch = t.source[name]
+        if (isHexColor(swatch)) source[name] = swatch
+      }
+    }
+    return {
+      source,
+      variant: isOneOf(SCHEME_VARIANTS, t.variant)
+        ? t.variant
+        : fallback.variant,
+      spec: isOneOf(SPEC_VERSIONS, t.spec) ? t.spec : fallback.spec,
+      contrast: isContrastLevel(t.contrast) ? t.contrast : fallback.contrast,
+      motion: isOneOf(["expressive", "standard"], t.motion)
+        ? t.motion
+        : fallback.motion,
+      shapeScale:
+        Number.isFinite(t.shapeScale) && t.shapeScale >= 0
+          ? t.shapeScale
+          : fallback.shapeScale,
+    }
   } catch {
     return null
   }
@@ -109,26 +124,34 @@ export function M3ThemeProvider({
   storageKey = "m3-theme",
   persist = true,
 }: M3ThemeProviderProps) {
-  // the caller's object may be a new one every render: only its content counts
   const defaults = React.useMemo<M3Theme>(
     () => ({ ...DEFAULT_M3_THEME, ...defaultTheme }),
+    // Inline defaults may change identity on every render with identical values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(defaultTheme)]
   )
   // Keep the last edit bound to its original storage key even when React
   // batches it with a change of account. A new visit loads a fresh snapshot.
   const key = persist ? storageKey : null
-  const [scope, setScope] = React.useState(() => ({
-    key,
-    initial: load(key, defaults),
-  }))
-  if (scope.key !== key) setScope({ key, initial: load(key, defaults) })
+  const [scope, setScope] = React.useState(() => ({ key }))
+  if (scope.key !== key) setScope({ key })
   const [choice, setChoice] = React.useState<{
     scope: typeof scope
     saved: M3Theme | null
+    edited: boolean
   } | null>(null)
-  const saved = choice?.scope === scope ? choice.saved : scope.initial
+  const saved = choice?.scope === scope ? choice.saved : null
   const theme = saved ?? defaults
+
+  // Hydrate the server defaults, then load before paint. A child layout
+  // effect may already have queued an edit or reset for this visit.
+  React.useLayoutEffect(() => {
+    if (choice?.scope === scope) return
+    const initial = load(scope.key, defaults)
+    setChoice((prev) =>
+      prev?.scope === scope ? prev : { scope, saved: initial, edited: false }
+    )
+  }, [choice, scope, defaults])
 
   const css = React.useMemo(
     () =>
@@ -179,7 +202,7 @@ export function M3ThemeProvider({
   }, [theme.motion, theme.shapeScale])
 
   React.useEffect(() => {
-    if (!choice || choice.scope.key === null) return
+    if (!choice?.edited || choice.scope.key === null) return
     try {
       if (choice.saved === null) localStorage.removeItem(choice.scope.key)
       else localStorage.setItem(choice.scope.key, JSON.stringify(choice.saved))
@@ -216,8 +239,9 @@ export function M3ThemeProvider({
       if (active.current !== scope) return
       if (replaceColor) selection.current?.abort()
       setChoice((prev) => {
-        const current = prev?.scope === scope ? prev.saved : scope.initial
-        return { scope, saved: change(current ?? defaults) }
+        const current =
+          prev?.scope === scope ? prev.saved : load(scope.key, defaults)
+        return { scope, saved: change(current ?? defaults), edited: true }
       })
     },
     [scope, defaults]
@@ -235,7 +259,7 @@ export function M3ThemeProvider({
 
   const setSeedColor = React.useCallback(
     (hex: string, patch?: Partial<M3Theme>) => {
-      if (!HEX.test(hex)) return
+      if (!isHexColor(hex)) return
       edit((prev) => {
         const variant =
           prev.variant === "baseline" || prev.variant === "image"

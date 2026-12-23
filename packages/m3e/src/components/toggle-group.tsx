@@ -28,6 +28,7 @@ const ToggleGroupContext = React.createContext<
  */
 function ToggleGroup({
   className,
+  style,
   variant,
   size,
   shape,
@@ -47,14 +48,21 @@ function ToggleGroup({
   return (
     <ToggleGroupPrimitive
       ref={groupRef}
+      orientation={orientation}
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
       data-orientation={orientation}
-      // custom properties: React's CSSProperties has no `--*` keys
-      // oxlint-disable-next-line no-unsafe-type-assertion
-      style={{ "--gap": spacing } as React.CSSProperties}
+      style={
+        spacing === undefined
+          ? style
+          : (state) =>
+              ({
+                ...(typeof style === "function" ? style(state) : style),
+                "--gap": spacing,
+              }) as React.CSSProperties
+      }
       className={cn(
         "group/toggle-group m3-button-group flex w-fit flex-row items-center data-vertical:flex-col data-vertical:items-stretch",
         spacing === 0

@@ -1,3 +1,4 @@
+// The registry ships the provider and its context hook together.
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 
@@ -103,7 +104,21 @@ export function ColorModeProvider({
 }: ColorModeProviderProps) {
   // Hydrate with the same snapshot as the server. Leave the pre-paint class
   // alone until the browser preference has been read.
-  const [preference, setModeState] = React.useState<ColorMode | null>(null)
+  const [scope, setScope] = React.useState(() => ({ key: storageKey }))
+  if (scope.key !== storageKey) setScope({ key: storageKey })
+  const active = React.useRef<typeof scope | null>(null)
+  // Publish each visit before child layout effects, including a return to A.
+  React.useInsertionEffect(() => {
+    active.current = scope
+    return () => {
+      active.current = null
+    }
+  }, [scope])
+  const [choice, setChoice] = React.useState<{
+    scope: typeof scope
+    mode: ColorMode
+  } | null>(null)
+  const preference = choice?.scope === scope ? choice.mode : null
   const mode = preference ?? defaultMode
   const [resolvedMode, setResolvedMode] = React.useState<ResolvedColorMode>(
     defaultMode === "dark" ? "dark" : "light"
@@ -111,17 +126,19 @@ export function ColorModeProvider({
 
   const setMode = React.useCallback(
     (next: ColorMode) => {
-      writeMode(storageKey, next)
-      setModeState(next)
+      if (active.current !== scope) return
+      writeMode(scope.key, next)
+      setChoice({ scope, mode: next })
     },
-    [storageKey]
+    [scope]
   )
 
   const toggleMode = React.useCallback(() => {
+    if (active.current !== scope) return
     // A child's layout effect can toggle before this provider reads storage.
-    const current = preference ?? readMode(storageKey, defaultMode)
+    const current = preference ?? readMode(scope.key, defaultMode)
     setMode(opposite(resolve(current)))
-  }, [preference, storageKey, defaultMode, setMode])
+  }, [preference, scope, defaultMode, setMode])
 
   React.useLayoutEffect(() => {
     const classes = document.documentElement.classList
@@ -135,7 +152,7 @@ export function ColorModeProvider({
 
   // put the resolved mode on <html>, and follow the OS while mode is `system`
   React.useLayoutEffect(() => {
-    const selected = preference ?? readMode(storageKey, defaultMode)
+    const selected = preference ?? readMode(scope.key, defaultMode)
     const apply = () => {
       const next = resolve(selected)
       const root = document.documentElement
@@ -148,7 +165,12 @@ export function ColorModeProvider({
         root.classList.add(next)
         resume?.()
       }
-      if (preference === null) setModeState(selected)
+      if (preference === null) {
+        // A child layout effect can choose a mode even if storage is blocked.
+        setChoice((prev) =>
+          prev?.scope === scope ? prev : { scope, mode: selected }
+        )
+      }
       setResolvedMode(next)
     }
     apply()
@@ -157,7 +179,7 @@ export function ColorModeProvider({
     const query = window.matchMedia(DARK_QUERY)
     query.addEventListener("change", apply)
     return () => query.removeEventListener("change", apply)
-  }, [preference, defaultMode, storageKey, disableTransitionOnChange])
+  }, [preference, defaultMode, scope, disableTransitionOnChange])
 
   React.useEffect(() => {
     if (toggleKey === false) return undefined
@@ -174,12 +196,19 @@ export function ColorModeProvider({
   // another tab changed it
   React.useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.storageArea !== localStorage || event.key !== storageKey) return
-      setModeState(isColorMode(event.newValue) ? event.newValue : defaultMode)
+      if (active.current !== scope || event.storageArea !== localStorage) return
+      if (event.key !== null && event.key !== scope.key) return
+      setChoice({
+        scope,
+        mode:
+          event.key !== null && isColorMode(event.newValue)
+            ? event.newValue
+            : defaultMode,
+      })
     }
     window.addEventListener("storage", onStorage)
     return () => window.removeEventListener("storage", onStorage)
-  }, [defaultMode, storageKey])
+  }, [defaultMode, scope])
 
   const value = React.useMemo(
     () => ({ mode, resolvedMode, setMode, toggleMode }),

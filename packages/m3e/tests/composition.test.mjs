@@ -496,15 +496,25 @@ void test("default mode providers hydrate server snapshots before applying brows
     import { renderToString } from "react-dom/server"
     import { ColorModeProvider, useColorMode } from "./src/components/color-mode-provider"
     import { M3eProvider } from "./src/components/m3e-provider"
+    import { useM3Theme } from "./src/components/m3-theme-provider"
     function Mode() {
       const {mode, resolvedMode} = useColorMode()
       return h("output", null, mode + "/" + resolvedMode)
     }
-    console.log(JSON.stringify([ColorModeProvider, M3eProvider].map(P => renderToString(h(P, null, h(Mode))))))
+    function Seed() {
+      return h("output", null, useM3Theme().theme.source.primary)
+    }
+    console.log(JSON.stringify([
+      renderToString(h(ColorModeProvider, null, h(Mode))),
+      renderToString(h(M3eProvider, null, h(Mode), h(Seed))),
+    ]))
   `)
   )
   for (const [i, html] of markup.entries()) {
-    assert.equal(html, "<output>system/light</output>")
+    assert.equal(
+      html,
+      "<output>system/light</output>" + (i ? "<output>#6750A4</output>" : "")
+    )
     const { page } = await fixture(t)
     const errors = []
     page.on("console", (m) => {
@@ -514,7 +524,16 @@ void test("default mode providers hydrate server snapshots before applying brows
     await page.emulateMedia({ colorScheme: i ? "light" : "dark" })
     await page.evaluate(
       ([text, combined]) => {
-        if (combined) localStorage.setItem("color-mode", "dark")
+        if (combined) {
+          localStorage.setItem("color-mode", "dark")
+          localStorage.setItem(
+            "m3-theme",
+            JSON.stringify({
+              source: { primary: "#123456" },
+              variant: "tonalSpot",
+            })
+          )
+        }
         document.documentElement.classList.add("dark")
         window.hydrate(text, combined)
       },
@@ -526,6 +545,10 @@ void test("default mode providers hydrate server snapshots before applying brows
         value,
       i ? "dark/dark" : "system/dark"
     )
+    if (i) {
+      await page.waitForFunction(() => window.firstSeed !== undefined)
+      assert.equal(await page.evaluate(() => window.firstSeed), "#123456")
+    }
     assert.deepEqual(errors, [])
   }
   const { page, render } = await fixture(t)
@@ -540,6 +563,78 @@ void test("default mode providers hydrate server snapshots before applying brows
     await page.evaluate(() => localStorage.getItem("color-mode")),
     "light"
   )
+})
+
+void test("stored swatches are sanitized and mode follows account switches and cross-tab clear", async (t) => {
+  const { page, render } = await fixture(t)
+  await page.evaluate(() => {
+    localStorage.A = "light"
+    localStorage.B = "dark"
+    const saved = {
+      variant: "image",
+      contrast: "toString",
+      source: {
+        primary: "#aa2200",
+        secondary: 42,
+        tertiary: "bad",
+        neutral: {},
+        extra: "ignore",
+      },
+    }
+    localStorage["theme-A"] = JSON.stringify(saved)
+    localStorage["theme-B"] = JSON.stringify({
+      ...saved,
+      source: { ...saved.source, secondary: "#12abCD" },
+    })
+  })
+  const expectMode = (mode) =>
+    page.waitForFunction(
+      (m) =>
+        document.documentElement.classList.contains(m) &&
+        document.querySelector("output")?.textContent === m + "/" + m,
+      mode
+    )
+  const theme = async () =>
+    JSON.parse(await page.locator("output").last().textContent())
+  await render("preferences", "A")
+  await expectMode("light")
+  assert.deepEqual(await theme(), [{ primary: "#aa2200" }, "standard"])
+  await render("preferences", "B")
+  await expectMode("dark")
+  assert.deepEqual(await theme(), [
+    { primary: "#aa2200", secondary: "#12abCD" },
+    "standard",
+  ])
+  const checkStale = async () => {
+    for (const name of ["Old mode", "Old toggle"]) {
+      await page.getByRole("button", { name }).click()
+      assert.equal(
+        await page.locator("output").first().textContent(),
+        "dark/dark"
+      )
+    }
+  }
+  await checkStale()
+  assert.deepEqual(
+    await page.evaluate(() => [localStorage.A, localStorage.B]),
+    ["light", "dark"]
+  )
+  await page.evaluate(() => {
+    localStorage.clear()
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: null, storageArea: localStorage })
+    )
+  })
+  await expectMode("light")
+  assert.equal(await page.evaluate(() => localStorage.getItem("B")), null)
+  await page.evaluate(() => {
+    Storage.prototype.getItem = Storage.prototype.setItem = () => {
+      throw new DOMException("Storage blocked", "SecurityError")
+    }
+  })
+  await render("preferences", "blocked")
+  await expectMode("dark")
+  await checkStale()
 })
 
 void test("changing storage keys loads the selected account without overwriting it", async (t) => {
@@ -1081,8 +1176,98 @@ void test("square groups keep square ends and 2px seams in both orientations", a
   }
 })
 
+void test("Activity restores an idle image picker after preview release or interrupted extraction", async (t) => {
+  const { page, render } = await fixture(t)
+  const output = page.locator("output")
+  const state = async () => JSON.parse(await output.textContent())
+  const restore = async () => {
+    await render("imagePicker", "hidden")
+    await output.waitFor({ state: "hidden" })
+    await render("imagePicker", "visible")
+    await output.waitFor()
+    assert.deepEqual(await state(), {
+      loading: false,
+      preview: null,
+      error: null,
+    })
+  }
+  await render("imagePicker")
+  await output.waitFor()
+  const applyBlob = async () => {
+    const accepted = await page.evaluate(async () => {
+      const canvas = document.createElement("canvas")
+      const ctx = canvas.getContext("2d")
+      ctx.fillStyle = "teal"
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      return Boolean(
+        await window.applyImage(
+          await new Promise((accept) => canvas.toBlob(accept))
+        )
+      )
+    })
+    assert.ok(accepted)
+    await page.waitForFunction(() =>
+      JSON.parse(
+        document.querySelector("output").textContent
+      ).preview?.startsWith("blob:")
+    )
+    return (await state()).preview
+  }
+  const preview = await applyBlob()
+  assert.ok(
+    await page.evaluate(async (url) => {
+      const result = await window.applyImage(url)
+      return result && (await fetch(url)).ok
+    }, preview)
+  )
+  await restore()
+  assert.equal(
+    await page.evaluate(
+      async (url) =>
+        fetch(url).then(
+          () => true,
+          () => false
+        ),
+      preview
+    ),
+    false
+  )
+
+  // Hold the image response until the same hook instance is visible again.
+  const response = Promise.withResolvers()
+  await page.route("**/slow.svg", async (route) => {
+    await response.promise
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="purple"/></svg>',
+    })
+  })
+  const request = page.waitForRequest("**/slow.svg")
+  await page.evaluate(() => {
+    window.extraction = window.applyImage("/slow.svg")
+  })
+  await request
+  await page.waitForFunction(
+    () => JSON.parse(document.querySelector("output").textContent).loading
+  )
+  await restore()
+  response.resolve()
+  assert.equal(await page.evaluate(() => window.extraction), null)
+  assert.deepEqual(await state(), {
+    loading: false,
+    preview: null,
+    error: null,
+  })
+  assert.notEqual(await applyBlob(), preview)
+})
+
 void test("layout theme edits survive StrictMode replay and stale account callbacks", async (t) => {
   const { page, render } = await fixture(t)
+  await page.evaluate(() => {
+    localStorage.A = localStorage.B = JSON.stringify({
+      source: { primary: "#abcdef" },
+    })
+  })
   for (const [key, seed] of [
     ["A", "#112233"],
     ["B", "#334455"],
@@ -1173,6 +1358,99 @@ async function pressGroup(page, name = "Play") {
   })
   return target
 }
+
+void test("consumer styles preserve aspect and toggle orientation, and group springs respect width limits", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("constrained")
+  assert.deepEqual(
+    await page
+      .locator('[data-slot="aspect-ratio"]')
+      .evaluate((el) => [el.offsetWidth, el.offsetHeight]),
+    [200, 100]
+  )
+  assert.deepEqual(
+    await page.locator('[data-slot="toggle-group"]').evaluateAll((groups) =>
+      groups.map((el) => {
+        const style = getComputedStyle(el)
+        return [style.marginLeft, style.columnGap]
+      })
+    ),
+    [
+      ["13px", "8px"],
+      ["17px", "12px"],
+      ["19px", "8px"],
+    ]
+  )
+  await page.getByRole("button", { name: "Top" }).focus()
+  await page.keyboard.press("ArrowDown")
+  assert.equal(await page.locator(":focus").textContent(), "Bottom")
+
+  for (const name of ["Edge", "Middle", "Floor", "Medium", "Capped"]) {
+    const group = page.getByRole("button", { name }).locator("..")
+    const widths = () =>
+      group.evaluate((el) =>
+        Array.from(el.children, (item) => item.offsetWidth)
+      )
+    const rest = await widths()
+    if (name === "Medium") {
+      assert.equal(
+        await group
+          .locator("button")
+          .last()
+          .evaluate((el) => getComputedStyle(el).minWidth),
+        "auto"
+      )
+    }
+    await group.evaluate((el) => {
+      const width = el.getBoundingClientRect().width
+      window.drift = 0
+      window.animated = []
+      const sample = () => {
+        const pressed = el.querySelector("[data-press]")
+        if (
+          pressed
+            ?.getAnimations()
+            .some(
+              (a) =>
+                a instanceof CSSTransition &&
+                a.transitionProperty === "flex-basis"
+            )
+        ) {
+          window.animated.push(pressed.getBoundingClientRect().width)
+        }
+        window.drift = Math.max(
+          window.drift,
+          Math.abs(el.getBoundingClientRect().width - width)
+        )
+        window.frame = requestAnimationFrame(sample)
+      }
+      sample()
+    })
+    await pressGroup(page, name)
+    const pressed = await widths()
+    if (name === "Edge") assert.deepEqual(pressed, [104, 56])
+    if (name === "Middle") assert.deepEqual(pressed, [58, 115, 87])
+    if (name === "Floor") assert.deepEqual(pressed, rest)
+    if (name === "Medium") assert.deepEqual(pressed, [138, 102])
+    if (name === "Capped") assert.deepEqual(pressed, [77, 106, 77])
+    if (name === "Edge" || name === "Middle") {
+      const end = name === "Edge" ? 104 : 115
+      const frames = await page.evaluate(() => window.animated)
+      assert.ok(
+        frames.some((w) => w > 100 && w < end),
+        `${name}: ${frames}`
+      )
+    }
+    await page.mouse.up()
+    await page.locator("[data-expanding]").waitFor({ state: "detached" })
+    assert.deepEqual(await widths(), rest)
+    const drift = await page.evaluate(() => {
+      cancelAnimationFrame(window.frame)
+      return window.drift
+    })
+    assert.ok(drift < 0.1, `${name} group drifted by ${drift}px`)
+  }
+})
 
 void test("scaled groups expand in layout pixels", async (t) => {
   const { page, render } = await fixture(t)

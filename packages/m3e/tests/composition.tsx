@@ -49,6 +49,7 @@ import { Fab } from "@/components/m3e/fab"
 import { Checkbox } from "@/components/m3e/checkbox"
 import { Switch } from "@/components/m3e/switch"
 import { ButtonGroup } from "@/components/m3e/button-group"
+import { AspectRatio } from "@/components/m3e/aspect-ratio"
 import { Button } from "@/components/m3e/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/m3e/toggle-group"
 import { Label } from "@/components/m3e/label"
@@ -191,6 +192,19 @@ export function Theme() {
   )
 }
 
+function SavedTheme() {
+  const { theme } = useM3Theme()
+  return <output>{JSON.stringify([theme.source, theme.contrast])}</output>
+}
+
+function ImagePicker() {
+  const { applyImage, loading, preview, error } = useImageTheme()
+  useLayoutEffect(() => {
+    Object.assign(window, { applyImage })
+  }, [applyImage])
+  return <output>{JSON.stringify({ loading, preview, error })}</output>
+}
+
 function LayoutTheme({ account }: { account: string }) {
   const { api, beginColorSelection } = useThemeContext()
   const { applyImage } = useImageTheme()
@@ -240,6 +254,34 @@ function Mode() {
   return <output>{mode + "/" + resolvedMode}</output>
 }
 
+function AccountMode({ account }: { account: string }) {
+  const { setMode, toggleMode } = useColorMode()
+  const original = useRef({ setMode, toggleMode })
+  useLayoutEffect(() => {
+    if (account === "blocked") setMode("dark")
+  }, [account, setMode])
+  return (
+    <>
+      <Mode />
+      <button onClick={() => original.current.setMode("system")}>
+        Old mode
+      </button>
+      <button onClick={() => original.current.toggleMode()}>Old toggle</button>
+    </>
+  )
+}
+
+function HydratedSeed() {
+  const { theme } = useM3Theme()
+  const seed = useRef<HTMLOutputElement>(null)
+  useLayoutEffect(() => {
+    requestAnimationFrame(() => {
+      Object.assign(window, { firstSeed: seed.current?.textContent })
+    })
+  }, [])
+  return <output ref={seed}>{theme.source.primary}</output>
+}
+
 function ToggleOnMount() {
   const initialToggle = useRef(useColorMode().toggleMode)
   useLayoutEffect(() => initialToggle.current(), [])
@@ -254,6 +296,7 @@ function hydrate(html: string, combined: boolean) {
     host,
     <Provider>
       <Mode />
+      {combined && <HydratedSeed />}
     </Provider>,
     {
       onRecoverableError: (error) => console.error(error),
@@ -674,6 +717,21 @@ const cases = (value: string) => ({
     </ColorModeProvider>
   ),
   snackbar: <SnackbarHost />,
+  preferences: (
+    <ColorModeProvider storageKey={value} defaultMode="light">
+      <AccountMode account={value} />
+      <M3ThemeProvider storageKey={`theme-${value}`}>
+        <SavedTheme />
+      </M3ThemeProvider>
+    </ColorModeProvider>
+  ),
+  imagePicker: (
+    <M3ThemeProvider persist={false}>
+      <Activity mode={value === "hidden" ? "hidden" : "visible"}>
+        <ImagePicker />
+      </Activity>
+    </M3ThemeProvider>
+  ),
   layoutTheme: (
     <StrictMode>
       <Activity mode={value === "hidden" ? "hidden" : "visible"}>
@@ -701,6 +759,63 @@ const cases = (value: string) => ({
     </Sheet>
   ),
   resizing: <ResizingGroup key={value} mode={value} />,
+  constrained: (
+    <>
+      <AspectRatio ratio={2} style={{ maxWidth: 200 }} />
+      <ButtonGroup variant="standard">
+        <Button style={{ width: 100, minWidth: 100 }}>Edge</Button>
+        <Button style={{ width: 60, minWidth: 56 }}>A</Button>
+      </ButtonGroup>
+      <ToggleGroup spacing={2} style={{ marginLeft: 13 }}>
+        <ToggleGroupItem value="a" style={{ width: 60, minWidth: 58 }}>
+          A
+        </ToggleGroupItem>
+        <ToggleGroupItem value="b" style={{ width: 100 }}>
+          Middle
+        </ToggleGroupItem>
+        <ToggleGroupItem value="c" style={{ width: 100 }}>
+          C
+        </ToggleGroupItem>
+      </ToggleGroup>
+      <ToggleGroup
+        spacing={3}
+        style={(state) => (state.disabled ? undefined : { marginLeft: 17 })}
+      >
+        <ToggleGroupItem value="a" style={{ width: 100 }}>
+          Floor
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          value="b"
+          style={{ width: 60, minWidth: 0, paddingInline: 29, borderWidth: 1 }}
+        >
+          B
+        </ToggleGroupItem>
+      </ToggleGroup>
+      <ToggleGroup
+        orientation="vertical"
+        spacing={2}
+        style={({ orientation }) =>
+          orientation === "vertical" ? { marginLeft: 19 } : undefined
+        }
+      >
+        <ToggleGroupItem value="top">Top</ToggleGroupItem>
+        <ToggleGroupItem value="bottom">Bottom</ToggleGroupItem>
+      </ToggleGroup>
+      <ButtonGroup variant="standard">
+        <Button size="md" style={{ width: 120 }}>
+          Medium
+        </Button>
+        <Button size="md" style={{ width: 120 }}>
+          A
+        </Button>
+      </ButtonGroup>
+      <ButtonGroup variant="standard">
+        <Button style={{ width: 80 }}>A</Button>
+        <Button style={{ width: 100, maxWidth: 106 }}>Capped</Button>
+        <Button style={{ width: 80 }}>B</Button>
+      </ButtonGroup>
+    </>
+  ),
   accounts: <Accounts />,
   theme: (
     <M3ThemeProvider storageKey={value}>
