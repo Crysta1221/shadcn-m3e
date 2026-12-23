@@ -115,18 +115,20 @@ export function M3ThemeProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(defaultTheme)]
   )
-  // Bind every edit to the key it came from. Changing accounts must neither
-  // persist the previous account's colors nor remount the application.
+  // Keep the last edit bound to its original storage key even when React
+  // batches it with a change of account. A new visit loads a fresh snapshot.
   const key = persist ? storageKey : null
-  const [choice, setChoice] = React.useState(() => ({
+  const [scope, setScope] = React.useState(() => ({
     key,
-    saved: load(key, defaults),
-    edited: false,
+    initial: load(key, defaults),
   }))
-  if (choice.key !== key) {
-    setChoice({ key, saved: load(key, defaults), edited: false })
-  }
-  const theme = choice.saved ?? defaults
+  if (scope.key !== key) setScope({ key, initial: load(key, defaults) })
+  const [choice, setChoice] = React.useState<{
+    scope: typeof scope
+    saved: M3Theme | null
+  } | null>(null)
+  const saved = choice?.scope === scope ? choice.saved : scope.initial
+  const theme = saved ?? defaults
 
   const css = React.useMemo(
     () =>
@@ -177,38 +179,50 @@ export function M3ThemeProvider({
   }, [theme.motion, theme.shapeScale])
 
   React.useEffect(() => {
-    if (!choice.edited || choice.key === null) return
+    if (!choice || choice.scope.key === null) return
     try {
-      if (choice.saved === null) localStorage.removeItem(choice.key)
-      else localStorage.setItem(choice.key, JSON.stringify(choice.saved))
+      if (choice.saved === null) localStorage.removeItem(choice.scope.key)
+      else localStorage.setItem(choice.scope.key, JSON.stringify(choice.saved))
     } catch {
       // Storage may be full or blocked. The theme still applies.
     }
   }, [choice])
 
+  // Stale handlers must not change the next account or cancel its image.
+  const active = React.useRef<typeof scope | null>(scope)
   const selection = React.useRef<AbortController | null>(null)
-  React.useLayoutEffect(() => () => selection.current?.abort(), [key])
+  React.useLayoutEffect(() => {
+    active.current = scope
+    return () => {
+      active.current = null
+      selection.current?.abort()
+    }
+  }, [scope])
   const beginColorSelection = React.useCallback(() => {
+    if (active.current !== scope) return AbortSignal.abort()
     selection.current?.abort()
     selection.current = new AbortController()
     return selection.current.signal
-  }, [])
+  }, [scope])
 
   const edit = React.useCallback(
-    (change: (prev: M3Theme) => M3Theme) => {
-      setChoice((prev) => ({
-        key: prev.key,
-        saved: change(prev.saved ?? defaults),
-        edited: true,
-      }))
+    (change: (prev: M3Theme) => M3Theme | null, replaceColor = true) => {
+      if (active.current !== scope) return
+      if (replaceColor) selection.current?.abort()
+      setChoice((prev) => {
+        const current = prev?.scope === scope ? prev.saved : scope.initial
+        return { scope, saved: change(current ?? defaults) }
+      })
     },
-    [defaults]
+    [scope, defaults]
   )
 
   const updateTheme = React.useCallback(
     (patch: Partial<M3Theme>) => {
-      if (patch.source || patch.variant) selection.current?.abort()
-      edit((prev) => ({ ...prev, ...patch }))
+      edit(
+        (prev) => ({ ...prev, ...patch }),
+        Boolean(patch.source || patch.variant)
+      )
     },
     [edit]
   )
@@ -216,7 +230,6 @@ export function M3ThemeProvider({
   const setSeedColor = React.useCallback(
     (hex: string, patch?: Partial<M3Theme>) => {
       if (!HEX.test(hex)) return
-      selection.current?.abort()
       edit((prev) => {
         const variant =
           prev.variant === "baseline" || prev.variant === "image"
@@ -228,10 +241,7 @@ export function M3ThemeProvider({
     [edit]
   )
 
-  const resetTheme = React.useCallback(() => {
-    selection.current?.abort()
-    setChoice((prev) => ({ key: prev.key, saved: null, edited: true }))
-  }, [])
+  const resetTheme = React.useCallback(() => edit(() => null), [edit])
 
   const value = React.useMemo(
     () => ({

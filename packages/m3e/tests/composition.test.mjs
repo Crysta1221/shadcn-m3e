@@ -76,6 +76,37 @@ void test("changing storage keys loads the selected account without overwriting 
   )
 })
 
+for (const action of ["Save", "Reset"]) {
+  void test(`${action} and switch in one click persists only the outgoing theme`, async (t) => {
+    const { page, render } = await fixture(t)
+    await page.evaluate(() => {
+      localStorage.A = JSON.stringify({ source: { primary: "#aa2200" } })
+      localStorage.B = JSON.stringify({ source: { primary: "#003388" } })
+    })
+    await render("accounts")
+    await page.getByText(`${action} and switch`).click()
+    await page.waitForFunction(
+      () => document.querySelector("output").textContent === "#003388"
+    )
+    const seeds = () =>
+      page.evaluate(() =>
+        ["A", "B"].map(
+          (key) => JSON.parse(localStorage.getItem(key))?.source.primary ?? null
+        )
+      )
+    const expected = [action === "Save" ? "#112233" : null, "#003388"]
+    assert.deepEqual(await seeds(), expected)
+    await page.getByText("Old reset").click()
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done))
+        )
+    )
+    assert.deepEqual(await seeds(), expected)
+  })
+}
+
 void test("enabling a disabled date input leaves its popup closed", async (t) => {
   const { page, render } = await fixture(t)
   await render("date")

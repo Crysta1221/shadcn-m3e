@@ -55,6 +55,7 @@ export function useImageTheme() {
   const applyImage = React.useCallback(
     async (image: ThemeImage, options: { primary?: string } = {}) => {
       const signal = beginColorSelection()
+      if (signal.aborted) return null
       pending.current = signal
       const active = () => !signal.aborted && pending.current === signal
       const finish = () => {

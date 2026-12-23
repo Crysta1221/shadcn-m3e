@@ -12,11 +12,48 @@ import { Button } from "@/components/m3e/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/m3e/toggle-group"
 import { Label } from "@/components/m3e/label"
 import { RadioGroup, RadioGroupItem } from "@/components/m3e/radio-group"
+import { useState, useRef } from "react"
 import { createRoot } from "react-dom/client"
 import { M3ThemeProvider, useM3Theme } from "@/components/m3e/m3-theme-provider"
 import { DatePicker } from "@/components/m3e/date-picker"
 import { DockedToolbar } from "@/components/m3e/toolbar"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/m3e/tabs"
+
+function ThemeActions({ leave }: { leave: () => void }) {
+  const { theme, setSeedColor, resetTheme } = useM3Theme()
+  const originalReset = useRef(resetTheme)
+  return (
+    <>
+      <output>{theme.source.primary}</output>
+      <button
+        onClick={() => {
+          setSeedColor("#112233")
+          leave()
+        }}
+      >
+        Save and switch
+      </button>
+      <button
+        onClick={() => {
+          resetTheme()
+          leave()
+        }}
+      >
+        Reset and switch
+      </button>
+      <button onClick={() => originalReset.current()}>Old reset</button>
+    </>
+  )
+}
+
+export function Accounts() {
+  const [key, setKey] = useState("A")
+  return (
+    <M3ThemeProvider storageKey={key}>
+      <ThemeActions leave={() => setKey("B")} />
+    </M3ThemeProvider>
+  )
+}
 
 export function Theme() {
   const { theme, resetTheme } = useM3Theme()
@@ -30,6 +67,7 @@ export function Theme() {
 
 const root = createRoot(document.getElementById("root")!)
 const cases = (value: string) => ({
+  accounts: <Accounts />,
   theme: (
     <M3ThemeProvider storageKey={value}>
       <Theme />

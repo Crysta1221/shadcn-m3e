@@ -174,7 +174,9 @@ that element mounts. Without a container provider, overlays use the page theme.
 Mount a single snackbar host per application.
 
 Use one root theme provider per document. Changing `storageKey` loads the new
-key’s theme or the defaults without writing to either key. Disabling persistence
+key’s theme or the defaults. A save or reset in the same event still applies
+to the previous key. Callbacks retained from a previous key become inactive.
+Disabling persistence
 starts an in-memory theme with the defaults. A new color selection or reset
 supersedes a pending image extraction. A preview belongs to its mounted image
 picker, so leaving that picker discards pending results.
