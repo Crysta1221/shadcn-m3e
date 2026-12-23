@@ -415,11 +415,21 @@
 /* M3 button groups use the leading button's size for group geometry.
    https://m3.material.io/components/button-groups/specs */
 @utility m3-button-group {
+  /* Measuring the resting basis must snap to auto even inside a drawer. */
+  &:not([data-orientation="vertical"]):is(
+      [data-variant="standard"],
+      [data-slot="toggle-group"]:not([data-spacing="0"])
+    )
+    > * {
+    interpolate-size: numeric-only;
+  }
+
   &[data-expanding] > * {
     /* The basis owns the spring. Keep the resting width measurable. */
     --m3-width-duration: 0s;
     flex-basis: var(--m3-group-basis);
-    flex-shrink: 0;
+    /* Inline flex-shrink can consume the expansion in a fit-content group. */
+    flex-shrink: 0 !important;
   }
 
   /* Vertical stacks reserve the full target inside each item so the

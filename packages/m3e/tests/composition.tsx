@@ -98,6 +98,21 @@ function LayoutTheme({ account }: { account: string }) {
   return <output>{api.theme.source.primary}</output>
 }
 
+function ResizingGroup({ mode }: { mode: string }) {
+  const [clicked, setClicked] = useState(false)
+  const label = mode === "label"
+  return (
+    <ButtonGroup variant="standard">
+      <Button
+        style={{ width: label ? undefined : clicked ? 160 : 100 }}
+        onClick={() => setClicked(true)}
+      >
+        {label && clicked ? "Pause playback" : "Play"}
+      </Button>
+      <Button style={{ width: 120 }}>Neighbour</Button>
+    </ButtonGroup>
+  )
+}
 
 const root = createRoot(document.getElementById("root")!)
 const cases = (value: string) => ({
@@ -127,6 +142,7 @@ const cases = (value: string) => ({
       </SheetContent>
     </Sheet>
   ),
+  resizing: <ResizingGroup key={value} mode={value} />,
   accounts: <Accounts />,
   theme: (
     <M3ThemeProvider storageKey={value}>

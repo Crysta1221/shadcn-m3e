@@ -403,3 +403,164 @@ void test("bottom sheets preserve popup stacking, backdrop clicks and viewport a
   assert.equal(await popup.evaluate((el) => el.offsetWidth), 588)
 })
 
+async function pressGroup(page, name = "Play") {
+  const target = page.getByRole("button", { name })
+  // Waiting for a stable neighbour would miss the interruption.
+  await target.hover({ force: true })
+  await page.evaluate(() => document.fonts.ready)
+  await page.mouse.down()
+  await page.waitForFunction(() => {
+    const button = document.querySelector("[data-expanding] > [data-press]")
+    return (
+      button &&
+      !button.getAnimations().some((a) => a.transitionProperty === "flex-basis")
+    )
+  })
+  return target
+}
+
+void test("scaled groups expand in layout pixels", async (t) => {
+  const { page, render } = await fixture(t)
+  await page
+    .locator("#root")
+    .evaluate((el) => (el.style.transform = "scale(0.8)"))
+  await render("standard", "100")
+  const size = () =>
+    page
+      .locator("button")
+      .first()
+      .evaluate((el) => [
+        el.offsetWidth,
+        Math.round(el.getBoundingClientRect().width),
+      ])
+  assert.deepEqual(await size(), [100, 80])
+  await pressGroup(page)
+  assert.deepEqual(await size(), [115, 92])
+  await page.mouse.up()
+  await page.locator("[data-expanding]").waitFor({ state: "detached" })
+  assert.deepEqual(await size(), [100, 80])
+
+  const play = page.getByRole("button", { name: "Play" })
+  const rest = await play.evaluate((el) => {
+    el.style.boxSizing = "content-box"
+    el.style.flexShrink = "1"
+    return el.getBoundingClientRect().width
+  })
+  await pressGroup(page)
+  const pressed = await play.evaluate((el) => el.getBoundingClientRect().width)
+  assert.ok(Math.abs(pressed - rest * 1.15) < 0.1)
+  await page.mouse.up()
+  await page.locator("[data-expanding]").waitFor({ state: "detached" })
+  assert.equal(
+    await play.evaluate((el) => getComputedStyle(el).flexShrink),
+    "1"
+  )
+})
+
+void test("group release follows click edits without restarting on color changes", async (t) => {
+  const { page, render } = await fixture(t)
+  for (const mode of ["width", "label"]) {
+    await render("resizing", mode)
+    const play = await pressGroup(page)
+    await play.evaluate((button) => {
+      window.samples = [button.offsetWidth]
+      window.spring = []
+      for (const type of [
+        "transitionrun",
+        "transitioncancel",
+        "transitionend",
+      ]) {
+        button.addEventListener(type, (event) => {
+          if (event.propertyName !== "flex-basis") return
+          window.spring.push(type)
+          if (type === "transitionrun")
+            button.style.color = "var(--md-sys-color-error)"
+        })
+      }
+      const sample = () => {
+        window.samples.push(button.offsetWidth)
+        if (button.closest("[data-expanding]")) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    await page.mouse.up()
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("[data-expanding]") &&
+        window.spring.includes("transitionend") &&
+        window.samples.at(-1) === document.querySelector("button").offsetWidth
+    )
+    const [widths, spring] = await page.evaluate(() => [
+      window.samples,
+      window.spring,
+    ])
+    const end = widths.at(-1)
+    assert.deepEqual(spring, ["transitionrun", "transitionend"])
+    if (mode === "width") assert.equal(end, 160)
+    assert.ok(Math.min(...widths) >= widths[0], widths.join(", "))
+    assert.ok(
+      widths.some((w) => w > widths[0] && w < end),
+      widths.join(", ")
+    )
+    assert.ok(Math.abs(widths.at(-2) - end) <= 1, widths.join(", "))
+  }
+})
+
+void test("a neighbour interrupts numeric release and reduced motion clears it", async (t) => {
+  const { page, render } = await fixture(t)
+  await page
+    .locator("#root")
+    .evaluate((el) => (el.style.interpolateSize = "allow-keywords"))
+  await render("resizing", "width")
+  await pressGroup(page)
+  const buttons = page.locator("button")
+  const interruptRelease = async (start) => {
+    // Seek from transitionrun so a slow test runner can't miss the spring.
+    await buttons.first().evaluate((button) => {
+      button.addEventListener("transitionrun", function hold(event) {
+        if (event.propertyName !== "flex-basis") return
+        button.removeEventListener("transitionrun", hold)
+        const basis = button
+          .getAnimations()
+          .find((a) => a.transitionProperty === "flex-basis")
+        basis.pause()
+        basis.currentTime = basis.effect.getComputedTiming().duration * 0.15
+      })
+    })
+    await page.mouse.up()
+    await page.waitForFunction((from) => {
+      const first = document.querySelector("button")
+      return (
+        first.offsetWidth > from &&
+        first.offsetWidth < 160 &&
+        first
+          .getAnimations()
+          .some(
+            (a) =>
+              a.transitionProperty === "flex-basis" && a.playState === "paused"
+          )
+      )
+    }, start)
+  }
+  await interruptRelease(115)
+  await pressGroup(page, "Neighbour")
+  assert.deepEqual(
+    await buttons.evaluateAll((items) => items.map((el) => el.offsetWidth)),
+    [142, 138]
+  )
+  await interruptRelease(142)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.locator("[data-expanding]").waitFor({ state: "detached" })
+  assert.deepEqual(
+    await buttons.evaluateAll((items) =>
+      items.map((el) => [
+        el.offsetWidth,
+        el.style.getPropertyValue("--m3-group-basis"),
+      ])
+    ),
+    [
+      [160, ""],
+      [120, ""],
+    ]
+  )
+})
