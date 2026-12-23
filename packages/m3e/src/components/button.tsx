@@ -119,6 +119,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      data-shape={shape}
       className={cn(buttonVariants({ variant, size, shape, width, className }))}
       {...props}
     >

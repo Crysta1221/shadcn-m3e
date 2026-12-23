@@ -415,6 +415,30 @@
 /* M3 button groups use the leading button's size for group geometry.
    https://m3.material.io/components/button-groups/specs */
 @utility m3-button-group {
+  &[data-expanding] > * {
+    flex-basis: var(--m3-group-basis);
+    flex-shrink: 0;
+  }
+
+  /* Vertical stacks reserve the full target inside each item so the
+     inter-item gap is not enlarged by standalone button margins. */
+  &[data-orientation="vertical"]
+    > :is(
+      [data-slot="button"],
+      [data-slot="toggle"],
+      [data-slot="toggle-group-item"]
+    ) {
+    margin-block: 0;
+    min-height: var(--m3-target-size);
+  }
+
+  & > [data-slot] {
+    --group-outer: var(--btn-h2, 1.25rem);
+  }
+  &:has(> :first-child[data-shape="square"]) > [data-slot]:not([data-pressed]) {
+    --group-outer: var(--group-corner);
+  }
+
   --group-gap: 12px;
   --group-corner: var(--radius-sm);
 
@@ -768,7 +792,7 @@
 @utility transition-shape {
   transition-property:
     border-radius, background-color, color, border-color, box-shadow,
-    outline-color, padding, width, min-width, flex-grow;
+    outline-color, padding, width, min-width, flex-grow, flex-basis;
   transition-duration:
     var(
       --m3-shape-duration,
@@ -782,6 +806,7 @@
     var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration);
   transition-timing-function:
     var(--m3-shape-easing, var(--md-sys-motion-spring-default-effects)),
@@ -790,6 +815,7 @@
     var(--md-sys-motion-spring-fast-effects),
     var(--md-sys-motion-spring-fast-effects),
     var(--md-sys-motion-spring-fast-effects),
+    var(--md-sys-motion-spring-fast-spatial),
     var(--md-sys-motion-spring-fast-spatial),
     var(--md-sys-motion-spring-fast-spatial),
     var(--md-sys-motion-spring-fast-spatial),

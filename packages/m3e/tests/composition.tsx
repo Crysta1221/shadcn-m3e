@@ -7,6 +7,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/m3e/dropdown-menu"
+import { ButtonGroup } from "@/components/m3e/button-group"
+import { Button } from "@/components/m3e/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/m3e/toggle-group"
 import { Label } from "@/components/m3e/label"
 import { RadioGroup, RadioGroupItem } from "@/components/m3e/radio-group"
 import { createRoot } from "react-dom/client"
@@ -48,6 +51,34 @@ const cases = (value: string) => ({
         </Drawer>
       )}
     </PortalContainer>
+  ),
+  standard: (
+    <ButtonGroup variant="standard">
+      <Button
+        style={{ width: Number(value), flexShrink: value === "100" ? 0 : 1 }}
+      >
+        Play
+      </Button>
+      <Button>Neighbour</Button>
+    </ButtonGroup>
+  ),
+  connected: (
+    <>
+      <ButtonGroup
+        orientation={value === "vertical" ? "vertical" : "horizontal"}
+      >
+        <Button shape="square">A</Button>
+        <Button shape="square">B</Button>
+      </ButtonGroup>
+      <ToggleGroup
+        spacing={0}
+        shape="square"
+        orientation={value === "vertical" ? "vertical" : "horizontal"}
+      >
+        <ToggleGroupItem value="a">A</ToggleGroupItem>
+        <ToggleGroupItem value="b">B</ToggleGroupItem>
+      </ToggleGroup>
+    </>
   ),
   menu: (
     <DropdownMenu defaultOpen>

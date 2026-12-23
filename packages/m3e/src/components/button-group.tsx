@@ -10,17 +10,17 @@ import { useStandardGroup } from "@/components/m3e/use-standard-group"
 /*
  * M3 Expressive button groups (Compose ButtonGroup / ConnectedButtonGroup).
  *  connected: 2dp gaps, size-specific inner corners that shrink to extra-small
- *             while pressed, full outer corners
+ *             while pressed, round or square outer corners
  *  standard:  size-specific gaps, children keep their own shapes; the pressed button
  *             grows by 15% and its neighbours make room (useStandardGroup)
  */
 const H_OUTER_START =
-  "[&>[data-slot]:first-child]:rounded-l-(--btn-h2,1.25rem) [&>[data-slot]:first-child]:data-press:rounded-l-(--btn-h2,1.25rem)"
+  "[&>[data-slot]:first-child]:rounded-s-(--group-outer) [&>[data-slot]:first-child]:data-press:rounded-s-(--group-outer)"
 const H_OUTER_END =
-  "[&>[data-slot]:last-child]:rounded-r-(--btn-h2,1.25rem) [&>[data-slot]:last-child]:data-press:rounded-r-(--btn-h2,1.25rem)"
+  "[&>[data-slot]:last-child]:rounded-e-(--group-outer) [&>[data-slot]:last-child]:data-press:rounded-e-(--group-outer)"
 
 const buttonGroupVariants = cva(
-  "flex w-fit items-stretch m3-button-group *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
+  "m3-button-group flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
   {
     variants: {
       variant: {
@@ -45,7 +45,7 @@ const buttonGroupVariants = cva(
         variant: "connected",
         orientation: "vertical",
         className:
-          "*:data-slot:rounded-(--group-corner) *:data-slot:data-press:rounded-xs [&>[data-slot]:first-child]:rounded-t-2xl [&>[data-slot]:first-child]:data-press:rounded-t-2xl [&>[data-slot]:last-child]:rounded-b-2xl [&>[data-slot]:last-child]:data-press:rounded-b-2xl",
+          "*:data-slot:rounded-(--group-corner) *:data-slot:data-press:rounded-xs [&>[data-slot]:first-child]:rounded-t-(--group-outer) [&>[data-slot]:first-child]:data-press:rounded-t-(--group-outer) [&>[data-slot]:last-child]:rounded-b-(--group-outer) [&>[data-slot]:last-child]:data-press:rounded-b-(--group-outer)",
       },
     ],
     defaultVariants: {

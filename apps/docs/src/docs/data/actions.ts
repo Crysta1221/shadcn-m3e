@@ -110,7 +110,7 @@ export const actions: DocEntry[] = [
     ],
     notes: [
       "A standard group uses size-specific spacing by default: pressing a button widens it by 15% and its neighbours make room.",
-      "spacing={0} is a connected group: 2dp gaps, small inner corners, and the selected item turns fully round.",
+      "spacing={0} is a connected group: 2dp gaps, size-specific corners, and the selected item turns fully round.",
     ],
     props: [
       {
@@ -128,7 +128,7 @@ export const actions: DocEntry[] = [
             description: "Layout direction.",
           },
           {
-            name: "variant / size",
+            name: "variant / size / shape",
             type: "same as Toggle",
             description: "Applied to every item.",
           },
@@ -159,7 +159,7 @@ export const actions: DocEntry[] = [
             type: '"connected" | "standard"',
             default: '"connected"',
             description:
-              "Connected: 2dp gaps and fused corners. Standard: size-specific gaps and the pressed button expands.",
+              "Connected groups use 2dp gaps and follow the first button’s shape. Standard groups use size-specific gaps and expand the pressed button.",
           },
           {
             name: "orientation",

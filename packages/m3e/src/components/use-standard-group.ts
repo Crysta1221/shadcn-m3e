@@ -9,9 +9,9 @@ const EXPANDED_RATIO = 0.15
  * when the pressed one sits in the middle), on the fast spatial spring
  * (`transition-shape`). Mirrors Compose's ButtonGroup and matraic/m3e.
  *
- * Lock widths only during a press and its return transition. At rest the
- * browser handles label, font and layout changes without observers. The
- * pressed state is the `data-press` attribute set by <Ripple>.
+ * Only the temporary flex basis belongs to the group. React can change an
+ * item's width or shrink policy even during a press. Removing the basis
+ * reveals the latest layout once the return transition finishes.
  */
 export function useStandardGroup(
   ref: React.RefObject<HTMLElement | null>,
@@ -21,16 +21,11 @@ export function useStandardGroup(
     const group = ref.current
     if (!group || !enabled) return undefined
     const reduced = matchMedia("(prefers-reduced-motion: reduce)")
-    const widths = new Map<
-      HTMLElement,
-      { base: number; width: string; shrink: string }
-    >()
-
+    const widths = new Map<HTMLElement, number>()
     const restore = () => {
-      for (const [el, { width, shrink }] of widths) {
-        el.style.width = width
-        el.style.flexShrink = shrink
-      }
+      group.removeAttribute("data-expanding")
+      for (const el of widths.keys())
+        el.style.removeProperty("--m3-group-basis")
       widths.clear()
     }
 
@@ -46,34 +41,29 @@ export function useStandardGroup(
       const index = items.findIndex((el) => el.hasAttribute("data-press"))
       if (!widths.size) {
         if (index < 0) return
-        for (const el of items) {
-          widths.set(el, {
-            base: el.getBoundingClientRect().width,
-            width: el.style.width,
-            shrink: el.style.flexShrink,
-          })
-        }
-        for (const [el, { base }] of widths) {
-          el.style.width = `${base}px`
-          el.style.flexShrink = "0"
+        for (const el of items) widths.set(el, el.getBoundingClientRect().width)
+        group.setAttribute("data-expanding", "")
+        for (const [el, base] of widths) {
+          el.style.setProperty("--m3-group-basis", `${base}px`)
         }
         // Establish numeric starting widths before applying the spring.
         group.getBoundingClientRect()
       }
 
-      const extra = (widths.get(items[index])?.base ?? 0) * EXPANDED_RATIO
+      const extra = (widths.get(items[index]) ?? 0) * EXPANDED_RATIO
       const share = index > 0 && index < items.length - 1 ? extra / 2 : extra
       items.forEach((el, i) => {
         const delta =
           i === index ? extra : Math.abs(i - index) === 1 ? -share : 0
-        el.style.width = `${widths.get(el)!.base + delta}px`
+        el.style.setProperty("--m3-group-basis", `${widths.get(el)! + delta}px`)
       })
       if (index >= 0) return
 
       const transitions = items
         .flatMap((el) => el.getAnimations())
         .filter(
-          (a) => a instanceof CSSTransition && a.transitionProperty === "width"
+          (a) =>
+            a instanceof CSSTransition && a.transitionProperty === "flex-basis"
         )
       void Promise.allSettled(transitions.map((a) => a.finished)).then(() => {
         if (revision === current) restore()

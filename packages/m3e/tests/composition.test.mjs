@@ -181,3 +181,74 @@ void test("menu density can change independently of general target size", async 
     .evaluate((el) => el.style.setProperty("--m3-menu-item-height", "44px"))
   assert.equal(await item.evaluate((el) => el.offsetHeight), 44)
 })
+
+void test("a group releases its flex basis without restoring stale React styles", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("standard", "100")
+  const play = page.getByRole("button", { name: "Play" })
+  await play.hover()
+  await page.mouse.down()
+  await page.waitForFunction(
+    () => document.querySelector("button").offsetWidth === 115
+  )
+  await render("standard", "160")
+  await page.waitForFunction(
+    () => document.querySelector("button").style.width === "160px"
+  )
+  await page.mouse.up()
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("[data-expanding]") &&
+      document.querySelector("button").offsetWidth === 160
+  )
+  assert.deepEqual(
+    await play.evaluate((el) => [
+      el.style.width,
+      el.style.flexShrink,
+      el.style.getPropertyValue("--m3-group-basis"),
+    ]),
+    ["160px", "1", ""]
+  )
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await play.hover()
+  await page.mouse.down()
+  assert.equal(await play.evaluate((el) => el.offsetWidth), 160)
+  await page.mouse.up()
+})
+
+void test("square groups keep square ends and 2px seams in both orientations", async (t) => {
+  const { page, render } = await fixture(t)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  for (const direction of ["horizontal", "vertical"]) {
+    await render("connected", direction)
+    await page.waitForFunction(
+      (dir) =>
+        document.querySelectorAll('[data-orientation="' + dir + '"]').length >=
+        2,
+      direction
+    )
+    const groups = page.locator(
+      '[data-slot="button-group"],[data-slot="toggle-group"]'
+    )
+    assert.deepEqual(
+      await groups.evaluateAll(
+        (items, dir) =>
+          items.map((group) => {
+            const [first, last] = group.querySelectorAll("button")
+            const a = first.getBoundingClientRect(),
+              b = last.getBoundingClientRect()
+            return [
+              getComputedStyle(first).borderTopLeftRadius,
+              getComputedStyle(last).borderBottomRightRadius,
+              dir === "vertical" ? b.top - a.bottom : b.left - a.right,
+            ]
+          }),
+        direction
+      ),
+      [
+        ["8px", "8px", 2],
+        ["8px", "8px", 2],
+      ]
+    )
+  }
+})
