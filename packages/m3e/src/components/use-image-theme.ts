@@ -34,18 +34,20 @@ export function useImageTheme() {
   const [preview, setPreview] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const mounted = React.useRef(false)
   const current = React.useRef<ResolvedImage | null>(null)
-
   const pending = React.useRef<AbortSignal | null>(null)
 
-  React.useLayoutEffect(
-    () => () => {
+  // A hidden Activity retains callbacks after releasing its preview URL.
+  React.useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
       pending.current = null
       current.current?.release()
       current.current = null
-    },
-    []
-  )
+    }
+  }, [])
 
   /**
    * Returns the accepted selection, or null after failure or supersession.
@@ -54,10 +56,12 @@ export function useImageTheme() {
    */
   const applyImage = React.useCallback(
     async (image: ThemeImage, options: { primary?: string } = {}) => {
+      if (!mounted.current) return null
       const signal = beginColorSelection()
       if (signal.aborted) return null
       pending.current = signal
-      const active = () => !signal.aborted && pending.current === signal
+      const active = () =>
+        mounted.current && !signal.aborted && pending.current === signal
       const finish = () => {
         if (pending.current === signal) {
           pending.current = null

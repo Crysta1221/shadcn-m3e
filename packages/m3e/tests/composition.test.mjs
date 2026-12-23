@@ -325,3 +325,47 @@ void test("square groups keep square ends and 2px seams in both orientations", a
     )
   }
 })
+
+void test("layout theme edits survive StrictMode replay and stale account callbacks", async (t) => {
+  const { page, render } = await fixture(t)
+  for (const [key, seed] of [
+    ["A", "#112233"],
+    ["B", "#334455"],
+  ]) {
+    await render("layoutTheme", key)
+    await page.waitForFunction(
+      ([k, s]) =>
+        document.querySelector("output")?.textContent === s &&
+        JSON.parse(localStorage.getItem(k))?.source.primary === s,
+      [key, seed]
+    )
+  }
+  assert.deepEqual(
+    await page.evaluate(() => [
+      JSON.parse(localStorage.A).source.primary,
+      JSON.parse(localStorage.B).shapeScale,
+      window.signal.aborted,
+      window.stale.aborted,
+    ]),
+    ["#112233", 1, false, true]
+  )
+
+  await render("layoutTheme", "hidden")
+  await page.locator("output").waitFor({ state: "hidden" })
+  // A retained picker must reject the image before allocating a preview URL.
+  const result = await page.evaluate(async () => {
+    const create = URL.createObjectURL.bind(URL)
+    let created = 0
+    URL.createObjectURL = (blob) => {
+      created++
+      return create(blob)
+    }
+    const image = document.createElement("canvas")
+    image.getContext("2d").fillRect(0, 0, 100, 100)
+    return [await window.applyImage(image), created]
+  })
+  await render("standard", "100")
+  await page.locator("output").waitFor({ state: "detached" })
+  assert.deepEqual(result, [null, 0])
+})
+

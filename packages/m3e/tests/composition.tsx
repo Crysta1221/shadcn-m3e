@@ -12,9 +12,14 @@ import { Button } from "@/components/m3e/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/m3e/toggle-group"
 import { Label } from "@/components/m3e/label"
 import { RadioGroup, RadioGroupItem } from "@/components/m3e/radio-group"
-import { useState, useRef } from "react"
+import { Activity, StrictMode, useLayoutEffect, useState, useRef } from "react"
 import { createRoot } from "react-dom/client"
-import { M3ThemeProvider, useM3Theme } from "@/components/m3e/m3-theme-provider"
+import {
+  M3ThemeProvider,
+  useM3Theme,
+  useThemeContext,
+} from "@/components/m3e/m3-theme-provider"
+import { useImageTheme } from "@/components/m3e/use-image-theme"
 import { DatePicker } from "@/components/m3e/date-picker"
 import { DockedToolbar } from "@/components/m3e/toolbar"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/m3e/tabs"
@@ -65,8 +70,46 @@ export function Theme() {
   )
 }
 
+function LayoutTheme({ account }: { account: string }) {
+  const { api, beginColorSelection } = useThemeContext()
+  const { applyImage } = useImageTheme()
+  const { setSeedColor } = api
+  const original = useRef({ api, beginColorSelection })
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    // A distinct second seed makes a dropped StrictMode replay observable.
+    setSeedColor(
+      account === "B" ? "#334455" : mounted.current ? "#112233" : "#000000"
+    )
+    mounted.current = true
+    const signal = beginColorSelection()
+    if (account === "B") {
+      const old = original.current
+      old.api.updateTheme({ shapeScale: 2 })
+      old.api.setSeedColor("#ffffff")
+      old.api.resetTheme()
+      Object.assign(window, {
+        signal,
+        stale: old.beginColorSelection(),
+        applyImage,
+      })
+    }
+  }, [account, applyImage, beginColorSelection, setSeedColor])
+  return <output>{api.theme.source.primary}</output>
+}
+
+
 const root = createRoot(document.getElementById("root")!)
 const cases = (value: string) => ({
+  layoutTheme: (
+    <StrictMode>
+      <Activity mode={value === "hidden" ? "hidden" : "visible"}>
+        <M3ThemeProvider storageKey={value === "hidden" ? "B" : value}>
+          <LayoutTheme account={value} />
+        </M3ThemeProvider>
+      </Activity>
+    </StrictMode>
+  ),
   accounts: <Accounts />,
   theme: (
     <M3ThemeProvider storageKey={value}>

@@ -188,14 +188,20 @@ export function M3ThemeProvider({
     }
   }, [choice])
 
-  // Stale handlers must not change the next account or cancel its image.
-  const active = React.useRef<typeof scope | null>(scope)
+  const active = React.useRef<typeof scope | null>(null)
   const selection = React.useRef<AbortController | null>(null)
-  React.useLayoutEffect(() => {
+  // Publish the committed scope before child layout effects can start a selection.
+  React.useInsertionEffect(() => {
     active.current = scope
     return () => {
       active.current = null
+    }
+  }, [scope])
+  // Abort listeners can update React state, which insertion effects forbid.
+  React.useLayoutEffect(() => {
+    return () => {
       selection.current?.abort()
+      selection.current = null
     }
   }, [scope])
   const beginColorSelection = React.useCallback(() => {
