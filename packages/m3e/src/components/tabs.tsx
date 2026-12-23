@@ -159,7 +159,7 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "state-layer m3-touch-target relative z-1 inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-title-small whitespace-nowrap text-on-surface-variant focus-ring-inset transition-shape select-none state-layer-on-surface after:w-full disabled:pointer-events-none disabled:opacity-38 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 data-active:state-layer-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-6",
+        "state-layer m3-touch-target relative z-1 inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-title-small whitespace-nowrap text-on-surface-variant focus-ring-inset transition-shape select-none state-layer-on-surface after:w-full disabled:pointer-events-none disabled:opacity-38 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 data-active:state-layer-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-6",
         "group-data-horizontal/tabs:my-1 group-data-horizontal/tabs:h-10",
         "group-data-vertical/tabs:my-0.5 group-data-vertical/tabs:mr-1 group-data-vertical/tabs:min-h-11 group-data-vertical/tabs:w-auto group-data-vertical/tabs:justify-start",
         "group-data-[variant=default]/tabs-list:data-active:text-primary group-data-[variant=primary]/tabs-list:data-active:text-primary",
@@ -173,7 +173,11 @@ function TabsTrigger({
       <Ripple />
       <span
         data-slot="tabs-label"
-        className="inline-flex w-max items-center gap-[inherit]"
+        className={cn(
+          "w-max max-w-full truncate",
+          typeof children !== "string" &&
+            "inline-flex items-center gap-[inherit]"
+        )}
       >
         {children}
       </span>

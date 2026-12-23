@@ -50,7 +50,9 @@ function SheetContent({
   showCloseButton?: boolean
 }) {
   return (
-    <SheetPortal>
+    <SheetPortal
+      className={side === "bottom" ? "@container/m3-sheet" : undefined}
+    >
       <SheetOverlay />
       <SheetPrimitive.Popup
         data-slot="sheet-content"

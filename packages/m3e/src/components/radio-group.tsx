@@ -9,7 +9,7 @@ function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
     <RadioGroupPrimitive
       data-slot="radio-group"
       className={cn(
-        "grid w-full auto-rows-[minmax(var(--m3-target-size),auto)] items-center",
+        "grid w-full auto-rows-[minmax(var(--m3-target-size),auto)] items-center gap-x-4",
         className
       )}
       {...props}
@@ -24,6 +24,9 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
       data-slot="radio-group-item"
       className={cn(
         "group/radio-group-item peer state-layer-circle relative flex aspect-square size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-on-surface-variant transition-colors motion-effects-default outline-none state-layer-on-surface data-unchecked:hover:border-on-surface data-unchecked:focus-visible:border-on-surface data-unchecked:data-press:border-on-surface",
+        // A label owns the entire row. Only bare radios need extra space
+        // around the 20dp ring for their independent horizontal hit area.
+        "[[data-slot=label]>&]:after:w-full [[data-slot=radio-group]>&]:mx-[max(0px,calc(var(--m3-target-size)/2-10px))]",
         "m3-touch-target focus-visible:outline-3 focus-visible:outline-offset-10 focus-visible:outline-secondary",
         "data-checked:border-primary data-checked:state-layer-primary",
         "aria-invalid:border-error",

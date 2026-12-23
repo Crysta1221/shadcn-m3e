@@ -36,7 +36,7 @@ async function fixture(t) {
       return route.fulfill({ path: resolve(assets, path.split("/").at(-1)) })
     return route.fulfill({
       contentType: "text/html",
-      body: `<!doctype html><link rel="stylesheet" href="/assets/${css}"><div id="root"></div>`,
+      body: `<!doctype html><link rel="stylesheet" href="/assets/${css}"><div id="root"></div><div id="host" style="position:relative;transform:translateZ(0);width:360px;height:520px"></div>`,
     })
   })
   await page.goto("http://localhost/")
@@ -108,4 +108,76 @@ void test("a retained panel keeps one toolbar tab stop through visibility and di
     document.querySelector('[role="toolbar"] button:disabled')
   )
   assert.deepEqual(await indices(), [-1, 0])
+})
+
+void test("short radio labels do not give clicks to their neighbour", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("radio")
+  const radios = page.getByRole("radio")
+  for (const index of [1, 0]) {
+    const point = await page
+      .locator("label")
+      .nth(index)
+      .evaluate((label) => {
+        const range = document.createRange()
+        range.selectNodeContents(label.lastChild)
+        const r = range.getBoundingClientRect()
+        return [r.x + r.width / 2, r.y + r.height / 2]
+      })
+    await page.mouse.click(...point)
+    assert.equal(await radios.nth(index).getAttribute("aria-checked"), "true")
+  }
+})
+
+void test("long labels fit a narrow tab list and the inset stays clickable", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("tabs")
+  const list = page.getByRole("tablist")
+  await list.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  assert.equal(await list.evaluate((el) => el.scrollWidth), 320)
+  const tab = page.getByRole("tab", { name: "Account settings" })
+  const box = await tab.boundingBox()
+  await page.mouse.click(box.x + box.width / 2, box.y - 2)
+  assert.equal(await tab.getAttribute("aria-selected"), "true")
+})
+
+for (const kind of ["sheet", "drawer"]) {
+  void test(`${kind} follows the host when only the embedded area changes width`, async (t) => {
+    const { page, render } = await fixture(t)
+    await render("panel", kind)
+    const panel = page.locator(
+      kind === "sheet"
+        ? '[data-slot="sheet-content"]'
+        : '[data-slot="drawer-popup"]'
+    )
+    await panel.waitFor()
+    for (const [width, expected] of [
+      [360, 360],
+      [700, 588],
+      [900, 640],
+    ]) {
+      await page.locator("#host").evaluate((el, w) => {
+        el.style.width = w + "px"
+      }, width)
+      assert.deepEqual(
+        await panel.evaluate((el) => [el.offsetWidth, el.offsetLeft]),
+        [expected, (width - expected) / 2]
+      )
+    }
+  })
+}
+
+void test("menu density can change independently of general target size", async (t) => {
+  const { page, render } = await fixture(t)
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--m3-target-size", "60px")
+  )
+  await render("menu")
+  const item = page.getByRole("menuitem")
+  assert.equal(await item.evaluate((el) => el.offsetHeight), 48)
+  await page
+    .getByRole("menu")
+    .evaluate((el) => el.style.setProperty("--m3-menu-item-height", "44px"))
+  assert.equal(await item.evaluate((el) => el.offsetHeight), 44)
 })

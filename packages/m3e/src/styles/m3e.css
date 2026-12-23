@@ -32,6 +32,8 @@
 
   /* Minimum hit area. Compact layouts may override it locally. */
   --m3-target-size: 48px;
+  /* Menu density can change independently of other controls. */
+  --m3-menu-item-height: 48px;
 
   /* M3 state layer opacities */
   --md-sys-state-hover-opacity: 0.08;
@@ -650,7 +652,7 @@
   max-width: 640px;
   max-height: calc(100% - 72px);
 
-  @media (width > 640px) {
+  @container m3-sheet (width > 640px) {
     max-width: min(640px, 100% - 112px);
     max-height: calc(100% - 56px);
   }

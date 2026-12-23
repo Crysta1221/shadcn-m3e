@@ -121,7 +121,10 @@ function DrawerContent({
       <DrawerPrimitive.Viewport
         data-slot="drawer-viewport"
         data-modal={modal}
-        className="pointer-events-none fixed inset-0 z-50 select-none data-[modal=true]:pointer-events-auto"
+        className={cn(
+          "pointer-events-none fixed inset-0 z-50 select-none data-[modal=true]:pointer-events-auto",
+          swipeDirection === "down" && "@container/m3-sheet"
+        )}
       >
         <DrawerPrimitive.Popup
           data-slot="drawer-popup"
