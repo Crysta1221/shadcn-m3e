@@ -21,7 +21,7 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
     <AccordionPrimitive.Item
       data-slot="accordion-item"
       className={cn(
-        "overflow-hidden rounded-xs bg-surface transition-shape first:rounded-t-lg last:rounded-b-lg only:rounded-lg has-[[data-slot=accordion-trigger]:hover]:rounded-md data-open:my-1.5 data-open:rounded-lg first:data-open:mt-0 last:data-open:mb-0",
+        "overflow-hidden rounded-xs bg-surface transition-shape motion-spring-shape first:rounded-t-lg last:rounded-b-lg only:rounded-lg has-[[data-slot=accordion-trigger]:hover]:rounded-md data-open:my-1.5 data-open:rounded-lg first:data-open:mt-0 last:data-open:mb-0",
         className
       )}
       {...props}
@@ -67,12 +67,12 @@ function AccordionContent({
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="overflow-hidden px-4 text-body-medium text-on-surface-variant data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="h-(--accordion-panel-height) overflow-hidden px-4 text-body-medium text-on-surface-variant transition-[height] motion-spatial-default data-ending-style:h-0 data-starting-style:h-0"
       {...props}
     >
       <div
         className={cn(
-          "h-(--accordion-panel-height) pt-0 pb-4 data-ending-style:h-0 data-starting-style:h-0 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_p:not(:last-child)]:mb-4",
+          "pb-4 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_p:not(:last-child)]:mb-4",
           className
         )}
       >

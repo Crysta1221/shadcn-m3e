@@ -1,3 +1,32 @@
+import { BarChart } from "recharts"
+import { AppBar } from "@/components/m3e/app-bar"
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+} from "@/components/m3e/carousel"
+import { ChartContainer, ChartTooltipContent } from "@/components/m3e/chart"
+import { Icon } from "@/components/m3e/icon"
+import {
+  MessageScrollerProvider,
+  MessageScroller,
+  MessageScrollerViewport,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerButton,
+  useMessageScroller,
+} from "@/components/m3e/message-scroller"
+import {
+  NavigationMenu,
+  NavigationMenuList,
+  NavigationMenuItem,
+  NavigationMenuTrigger,
+  NavigationMenuContent,
+  NavigationMenuLink,
+} from "@/components/m3e/navigation-menu"
+import { PaginationLink } from "@/components/m3e/pagination"
+import { SplitButton } from "@/components/m3e/split-button"
 import { PortalContainer } from "@/components/m3e/portal-container"
 import {
   Sheet,
@@ -431,7 +460,133 @@ function ConsumerRefs({ triggerKey }: { triggerKey: string }) {
 const longText = "Review these details before continuing. ".repeat(50)
 const august = new Date(2026, 7, 14)
 const root = createRoot(document.getElementById("root")!)
+function JumpToStart() {
+  const { scrollToStart } = useMessageScroller()
+  return (
+    <button onClick={() => scrollToStart({ behavior: "smooth" })}>Jump</button>
+  )
+}
+
+const series = [
+  {
+    graphicalItemId: "hidden",
+    type: "none" as const,
+    name: "Hidden",
+    value: 1,
+  },
+  { graphicalItemId: "a", name: 0, value: 0 },
+  { graphicalItemId: "b", name: "B", value: 2 },
+]
+
 const cases = (value: string) => ({
+  navigationFocus: (
+    <>
+      <NavigationMenu>
+        <NavigationMenuList>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger>Browse</NavigationMenuTrigger>
+            <NavigationMenuContent>
+              <NavigationMenuLink href="#current" active>
+                Current
+              </NavigationMenuLink>
+            </NavigationMenuContent>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+      <PaginationLink href="#next">Next</PaginationLink>
+      <PaginationLink href="#current" isActive size="xl">
+        1
+      </PaginationLink>
+      <PaginationLink
+        href="#blocked"
+        aria-disabled="true"
+        tabIndex={0}
+        onClick={(event) => {
+          event.currentTarget.dataset.clicked = ""
+        }}
+      >
+        Blocked
+      </PaginationLink>
+      <Calendar captionLayout="dropdown" />
+      <AppBar
+        centered
+        title="Inbox"
+        leading={<button style={{ width: 40 }}>Back</button>}
+        trailing={<button style={{ width: 110 }}>Options</button>}
+      />
+      <AppBar size="medium" title="A longer title for the current project" />
+      <AppBar size="large" title="A longer title for the current project" />
+    </>
+  ),
+  scrollControls: (
+    <div style={{ width: 320 }}>
+      <ExpressiveCarousel dir="rtl" variant="hero" height={80}>
+        <div>One</div>
+        <input aria-label="Draft" />
+        <div>Three</div>
+        <div>Four</div>
+      </ExpressiveCarousel>
+      <Carousel tabIndex={0}>
+        <CarouselContent>
+          <CarouselItem>
+            <input defaultValue="abc" />
+            <Tabs defaultValue="a">
+              <TabsList activateOnFocus>
+                <TabsTrigger value="a">First</TabsTrigger>
+                <TabsTrigger value="b">Second</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </CarouselItem>
+          <CarouselItem>Next</CarouselItem>
+        </CarouselContent>
+        <CarouselNext />
+      </Carousel>
+      <MessageScrollerProvider defaultScrollPosition="start">
+        <MessageScroller style={{ height: 100 }}>
+          <MessageScrollerViewport>
+            <MessageScrollerContent>
+              <MessageScrollerItem style={{ height: 500 }}>
+                History
+              </MessageScrollerItem>
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton />
+        </MessageScroller>
+        <JumpToStart />
+      </MessageScrollerProvider>
+      <ChartContainer
+        id={'summary: "a"] #1'}
+        config={{ sales: { color: "currentColor" } }}
+      >
+        <>
+          <BarChart data={[]} />
+          <ChartTooltipContent
+            active
+            payload={series}
+            formatter={(datum, name, item, index, payload) =>
+              payload === series && item === payload[index]
+                ? `[${index},${String(name)},${String(datum)}]`
+                : "missing"
+            }
+          />
+        </>
+      </ChartContainer>
+    </div>
+  ),
+  rtlPress: (
+    <div dir="rtl">
+      <Icon
+        name="favorite"
+        fill="auto"
+        id="favorite"
+        ref={(node) => {
+          if (node) node.dataset.attached = ""
+        }}
+      />
+      <SplitButton>Save</SplitButton>
+      <Button>Hold</Button>
+    </div>
+  ),
   navigation: (
     <>
       <Tabs orientation="vertical" defaultValue="a">

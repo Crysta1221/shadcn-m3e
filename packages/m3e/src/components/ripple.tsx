@@ -30,6 +30,8 @@ type RippleProps = {
   className?: string
 }
 
+const disabledAttributes = ["disabled", "aria-disabled", "data-disabled"]
+
 function isDisabled(el: HTMLElement) {
   return (
     el.matches(":disabled") ||
@@ -57,6 +59,7 @@ function trackPress(target: HTMLElement) {
   const release = () => {
     if (input === null) return
     input = null
+    disabled.disconnect()
     activePress.delete(doc)
     target.removeAttribute("data-press")
     doc.removeEventListener("pointerup", onPointerEnd, true)
@@ -65,10 +68,15 @@ function trackPress(target: HTMLElement) {
     target.removeEventListener("blur", release)
     win.removeEventListener("blur", release)
   }
+  // Disabling an unfocused control may suppress both blur and pointerup.
+  const disabled = new MutationObserver(() => {
+    if (isDisabled(target)) release()
+  })
   const down = (source: number | string) => {
     activePress.get(doc)?.()
     activePress.set(doc, release)
     input = source
+    disabled.observe(target, { attributeFilter: disabledAttributes })
     target.setAttribute("data-press", "")
     doc.addEventListener("pointerup", onPointerEnd, true)
     doc.addEventListener("pointercancel", onPointerEnd, true)
@@ -107,6 +115,7 @@ function trackRipple(
   press: HTMLElement
 ) {
   let grow: Animation | null = null
+  let pointerId: number | null = null
   let touchTimer = 0
   let pendingTouch: PointerEvent | null = null
 
@@ -157,12 +166,15 @@ function trackRipple(
   }
 
   const cleanupUp = () => {
+    pointerId = null
     window.removeEventListener("blur", onPointerCancel)
     window.removeEventListener("pointerup", onPointerUp, true)
     window.removeEventListener("pointercancel", onPointerCancel, true)
   }
   const onPointerDown = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0 || isDisabled(target)) return
+    if (pointerId !== null) onPointerCancel()
+    pointerId = e.pointerId
     if (e.pointerType === "touch") {
       pendingTouch = e
       touchTimer = window.setTimeout(() => {
@@ -176,7 +188,8 @@ function trackRipple(
     window.addEventListener("pointerup", onPointerUp, true)
     window.addEventListener("pointercancel", onPointerCancel, true)
   }
-  const onPointerUp = () => {
+  const onPointerUp = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return
     cleanupUp()
     if (pendingTouch) {
       // a quick tap: show the ripple anyway
@@ -186,14 +199,15 @@ function trackRipple(
     }
     end()
   }
-  const onPointerCancel = () => {
+  const onPointerCancel = (e?: Event) => {
+    if (e instanceof PointerEvent && e.pointerId !== pointerId) return
     cleanupUp()
     window.clearTimeout(touchTimer)
     pendingTouch = null
     end()
   }
   const onPointerLeave = (e: PointerEvent) => {
-    if (e.pointerType === "mouse" && grow) end()
+    if (e.pointerId === pointerId && e.pointerType === "mouse" && grow) end()
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (
@@ -226,6 +240,10 @@ function trackRipple(
   // A control that turns "current" (navigation item, tab) has done its job:
   // let the ripple go at once instead of trailing over the new state.
   const settle = new MutationObserver(() => {
+    if (isDisabled(target)) {
+      onPointerCancel()
+      return
+    }
     if (!grow || !press.hasAttribute("data-pressed")) return
     if (
       !target.hasAttribute("data-active") &&
@@ -241,7 +259,7 @@ function trackRipple(
   })
   settle.observe(target, {
     attributes: true,
-    attributeFilter: ["data-active", "aria-current"],
+    attributeFilter: ["data-active", "aria-current", ...disabledAttributes],
   })
 
   target.addEventListener("pointerdown", onPointerDown)
@@ -261,6 +279,7 @@ function trackRipple(
     target.removeEventListener("keyup", onKeyUp)
     target.removeEventListener("click", onClick)
     grow?.cancel()
+    press.removeAttribute("data-pressed")
   }
 }
 

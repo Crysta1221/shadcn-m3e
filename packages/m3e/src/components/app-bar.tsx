@@ -64,7 +64,7 @@ function AppBar({
     <>
       <h1
         className={cn(
-          "truncate",
+          small ? "truncate" : "line-clamp-2 wrap-anywhere",
           small
             ? "text-title-large"
             : size === "medium"
@@ -99,7 +99,13 @@ function AppBar({
       className={cn(appBarVariants({ size }), className)}
       {...props}
     >
-      <div className="flex h-16 items-center gap-1 px-1">
+      <div
+        className={cn(
+          "flex h-16 items-center gap-1 px-1",
+          // Like Compose, center short titles and clamp long ones against the actions.
+          small && centered && "grid grid-cols-[1fr_auto_1fr]"
+        )}
+      >
         {leading && (
           <div className="flex shrink-0 items-center text-on-surface [&_[data-slot=button]]:text-on-surface">
             {leading}
@@ -109,8 +115,8 @@ function AppBar({
           <div
             className={cn(
               "min-w-0 flex-1 px-3",
-              centered && "text-center",
-              !leading && "pl-4"
+              centered && "col-start-2 text-center",
+              !leading && !centered && "ps-4"
             )}
           >
             {titleText}
@@ -118,7 +124,7 @@ function AppBar({
         )}
         {!small && <div className="flex-1" />}
         {trailing && (
-          <div className="flex shrink-0 items-center text-on-surface-variant [&_[data-slot=button]]:text-on-surface-variant">
+          <div className="col-start-3 flex shrink-0 items-center justify-self-end text-on-surface-variant [&_[data-slot=button]]:text-on-surface-variant">
             {trailing}
           </div>
         )}
@@ -126,7 +132,7 @@ function AppBar({
       {!small && (
         <div
           className="flex min-w-0 flex-col justify-end px-4 pb-3"
-          style={block ? { height: block } : undefined}
+          style={block ? { minHeight: block } : undefined}
         >
           {titleText}
         </div>

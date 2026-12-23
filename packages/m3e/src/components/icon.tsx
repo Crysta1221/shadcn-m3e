@@ -33,6 +33,8 @@ type IconProps = Omit<IconifyIconProps, "icon" | "children" | "fill"> & {
 }
 
 function Icon({
+  id,
+  ref,
   name,
   fill = false,
   size = 24,
@@ -49,6 +51,7 @@ function Icon({
   if (fill === "auto") {
     return (
       <span
+        id={id}
         data-slot="icon"
         className={cn(
           "m3-icon-auto inline-flex shrink-0 items-center justify-center align-middle",
@@ -57,6 +60,7 @@ function Icon({
         style={{ width: size, height: size }}
       >
         <Iconify
+          ref={ref}
           icon={symbolName(name, false)}
           {...common}
           className="m3-icon-outline"
@@ -71,6 +75,8 @@ function Icon({
   }
   return (
     <Iconify
+      id={id}
+      ref={ref}
       icon={symbolName(name, fill)}
       {...common}
       className={cn("inline-block shrink-0 align-middle", className)}

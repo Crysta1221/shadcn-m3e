@@ -815,6 +815,7 @@ for (const kind of ["sheet", "drawer"]) {
 async function roleColors(page, ...roles) {
   return page.evaluate((names) => {
     const probe = document.body.appendChild(document.createElement("span"))
+    probe.style.transitionProperty = "none"
     const colors = names.map((name) => {
       const [role, opacity] = name.split("/")
       const color = "var(--md-sys-color-" + role + ")"
@@ -1809,4 +1810,293 @@ void test("segmented items distinguish focus, press, selection and disabled hove
     .locator("[data-slot=item]:has(input) > [data-slot=ripple]")
     .waitFor()
   assert.equal(await draft.inputValue(), "keep")
+})
+
+async function focusOutline(el) {
+  await Promise.all(el.getAnimations().map((animation) => animation.finished))
+  const style = getComputedStyle(el)
+  return [style.outlineStyle, style.outlineWidth, style.outlineOffset]
+}
+
+void test("popup links, pagination, calendar dropdowns and app bar titles remain accessible", async (t) => {
+  const { page, render } = await smallViewport(t)
+  await render("navigationFocus")
+  const trigger = page.getByRole("button", { name: "Browse" })
+  await trigger.waitFor()
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
+  const current = page.getByRole("link", { name: "Current" })
+  await current.waitFor()
+  await page.keyboard.press("Tab")
+  await current.and(page.locator(":focus-visible")).waitFor()
+  assert.equal(await current.getAttribute("data-active"), "")
+  assert.deepEqual(await current.evaluate(focusOutline), [
+    "solid",
+    "3px",
+    "-3px",
+  ])
+  assert.deepEqual(
+    await current.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return [style.backgroundColor, style.color]
+    }),
+    await roleColors(page, "secondary-container", "on-secondary-container")
+  )
+  await page.keyboard.press("Escape")
+  const next = page.getByRole("link", { name: "Next", exact: true })
+  await next.locator("[data-slot=ripple]").waitFor()
+  await trigger.and(page.locator(":focus")).waitFor()
+  await page.keyboard.press("Tab")
+  await next.and(page.locator(":focus")).waitFor()
+  assert.equal(await next.getAttribute("data-variant"), "ghost")
+  assert.equal(await next.getAttribute("data-size"), "icon")
+  await page.keyboard.down("Enter")
+  assert.equal(await next.getAttribute("data-press"), "")
+  await page.keyboard.up("Enter")
+  await page.keyboard.press("Tab")
+  const active = page.getByRole("link", { name: "1", exact: true })
+  assert.deepEqual(
+    await active.evaluate((el) => [
+      el.dataset.variant,
+      el.dataset.size,
+      getComputedStyle(el).borderTopWidth,
+    ]),
+    ["outline", "xl", "3px"]
+  )
+  await page.keyboard.press("Tab")
+  const blocked = page.getByRole("link", { name: "Blocked" })
+  await blocked.and(page.locator(":focus")).waitFor()
+  assert.equal(await blocked.getAttribute("href"), null)
+  await page.keyboard.press("Enter")
+  assert.equal(
+    await blocked.evaluate((el) =>
+      el.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true })
+      )
+    ),
+    false
+  )
+  assert.equal(await blocked.getAttribute("data-clicked"), null)
+  assert.equal(await page.evaluate(() => location.hash), "#next")
+
+  // DayPicker can expose up to two month navigation buttons before the selects.
+  for (let i = 0; i < 3 && !(await page.locator("select:focus").count()); i++)
+    await page.keyboard.press("Tab")
+  assert.deepEqual(
+    await page
+      .locator(".rdp-dropdown_root:has(:focus-visible)")
+      .evaluate(focusOutline),
+    ["solid", "3px", "2px"]
+  )
+
+  const small = page.locator("[data-slot=app-bar][data-size=small]")
+  assert.ok(
+    await small.evaluate((el) => {
+      const bar = el.getBoundingClientRect()
+      const title = el.querySelector("h1").getBoundingClientRect()
+      const [start, end] = el.querySelectorAll("button")
+      return (
+        Math.abs(title.left + title.width / 2 - bar.left - bar.width / 2) < 1 &&
+        start.getBoundingClientRect().right <= title.left &&
+        end.getBoundingClientRect().left >= title.right
+      )
+    })
+  )
+  for (const scale of [100, 200]) {
+    await page.evaluate(
+      (size) => (document.documentElement.style.fontSize = size + "%"),
+      scale
+    )
+    for (const size of ["medium", "large"]) {
+      const title = page.locator(`[data-slot=app-bar][data-size=${size}] h1`)
+      assert.ok(
+        await title.evaluate((el) => {
+          const rect = el.getBoundingClientRect()
+          return (
+            Math.abs(
+              rect.height - 2 * parseFloat(getComputedStyle(el).lineHeight)
+            ) < 1 &&
+            rect.bottom <= el.closest("header").getBoundingClientRect().bottom
+          )
+        }),
+        size + " at " + scale + "%"
+      )
+    }
+  }
+})
+
+void test("carousels, message scrolling and charts respect direction, editing and reduced motion", async (t) => {
+  const { page, render } = await fixture(t)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await render("scrollControls")
+  const track = page.getByRole("group", { name: "Carousel items" })
+  const slides = track.locator("[data-slot=carousel-item]")
+  await slides.first().and(page.locator('[data-size="large"]')).waitFor()
+  // The large marker has a 1px tolerance and can precede the final snap.
+  await track.evaluate((el) => {
+    el.addEventListener("scrollend", () => (el.dataset.settled = ""), {
+      once: true,
+    })
+  })
+  await track.press("ArrowLeft")
+  await track.and(page.locator("[data-settled]")).waitFor()
+  assert.equal(await slides.nth(1).getAttribute("data-size"), "large")
+  assert.ok(await track.evaluate((el) => el.scrollLeft < 0))
+  const preview = await slides.nth(2).boundingBox()
+  const selected = await slides.nth(1).boundingBox()
+  assert.ok(preview.width >= 40 && preview.x < selected.x && preview.x >= 0)
+
+  const draft = track.getByRole("textbox", { name: "Draft" })
+  await draft.fill("in progress")
+  const original = await slides.nth(1).elementHandle()
+  const selectedOffset = await track.evaluate((el) => el.scrollLeft)
+  for (const reducedMotion of ["reduce", "no-preference", "reduce"]) {
+    await page.emulateMedia({ reducedMotion })
+    await slides
+      .last()
+      .waitFor({ state: reducedMotion === "reduce" ? "visible" : "hidden" })
+    assert.ok(
+      await slides
+        .nth(1)
+        .evaluate(
+          (el, previous) =>
+            el === previous &&
+            el.querySelector("input") === document.activeElement,
+          original
+        )
+    )
+    assert.equal(await draft.inputValue(), "in progress")
+    assert.equal(await track.evaluate((el) => el.scrollLeft), selectedOffset)
+  }
+  const widths = () =>
+    slides.evaluateAll((nodes) => nodes.map((el) => el.offsetWidth))
+  const fixed = await widths()
+  assert.ok(fixed.every((w) => w === fixed[0] && w > 0))
+  const before = await track.evaluate((el) => el.scrollLeft)
+  await track.press("ArrowLeft")
+  assert.ok((await track.evaluate((el) => el.scrollLeft)) < before)
+  assert.deepEqual(await widths(), fixed)
+
+  const carousel = page.locator(
+    "[data-slot=carousel]:has([data-slot=carousel-content])"
+  )
+  await carousel.locator("[data-slot=carousel-next]:enabled").waitFor()
+  const input = carousel.locator("input")
+  await input.focus()
+  await input.evaluate((el) => el.setSelectionRange(0, 0))
+  await input.press("ArrowRight")
+  assert.equal(await input.evaluate((el) => el.selectionStart), 1)
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("ArrowRight")
+  await carousel
+    .getByRole("tab", { name: "Second", selected: true })
+    .and(page.locator(":focus"))
+    .waitFor()
+  assert.equal(
+    await carousel
+      .locator("[data-slot=carousel-content] > div")
+      .evaluate((el) => new DOMMatrix(el.style.transform).m41),
+    0
+  )
+  assert.ok(
+    await carousel.evaluate((el) => {
+      const first = el.querySelector("[data-slot=carousel-item]")
+      const strip = first.parentElement
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+      )
+      return new DOMMatrix(strip.style.transform).m41 === -first.offsetWidth
+    })
+  )
+
+  await page.waitForFunction(() => {
+    const viewport = document.querySelector("[data-slot=carousel-content]")
+    const second = viewport.querySelectorAll("[data-slot=carousel-item]")[1]
+    return (
+      second.getBoundingClientRect().right ===
+      viewport.getBoundingClientRect().right
+    )
+  })
+  const viewport = page.locator("[data-slot=message-scroller-viewport]")
+  await viewport.evaluate((el) => {
+    const scroll = el.scrollTo.bind(el)
+    el.scrollTo = (options) => {
+      el.dataset.behavior = options.behavior
+      scroll(options)
+    }
+  })
+  await page.locator("[data-slot=message-scroller-button]").click()
+  assert.equal(await viewport.getAttribute("data-behavior"), "instant")
+  assert.ok(await viewport.evaluate((el) => el.scrollTop > 0))
+  await page.getByRole("button", { name: "Jump" }).click()
+  assert.equal(await viewport.getAttribute("data-behavior"), "instant")
+  assert.equal(await viewport.evaluate((el) => el.scrollTop), 0)
+
+  const chart = page.locator("[data-slot=chart]")
+  assert.equal(
+    await chart.evaluate((el) =>
+      getComputedStyle(el).getPropertyValue("--color-sales").trim()
+    ),
+    "currentColor"
+  )
+  assert.equal(
+    await chart.locator("[data-slot=chart-tooltip-content]").textContent(),
+    "[1,0,0][2,B,2]"
+  )
+  await page.keyboard.press("Tab")
+  const surface = chart.locator(".recharts-surface")
+  await surface.focus()
+  assert.deepEqual(await surface.evaluate(focusOutline), [
+    "solid",
+    "3px",
+    "-3px",
+  ])
+})
+
+void test("auto icons, RTL split corners and ripple ownership survive interrupted presses", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("rtlPress")
+  await page.locator("#favorite > svg").first().waitFor()
+  assert.equal(await page.locator("#favorite").count(), 1)
+  assert.equal(await page.locator("#favorite > svg[data-attached]").count(), 1)
+  assert.equal(
+    await page
+      .locator("#favorite > .m3-icon-outline")
+      .getAttribute("data-attached"),
+    ""
+  )
+  assert.deepEqual(
+    await page
+      .locator("[data-slot=split-button] button")
+      .evaluateAll((buttons) =>
+        buttons.map((el) => {
+          const style = getComputedStyle(el)
+          return [style.borderTopLeftRadius, style.borderTopRightRadius]
+        })
+      ),
+    [
+      ["4px", "20px"],
+      ["20px", "4px"],
+    ]
+  )
+  const hold = page.getByRole("button", { name: "Hold" })
+  await hold.dispatchEvent("pointerdown", {
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    pointerType: "mouse",
+  })
+  for (const type of ["pointerup", "pointercancel"])
+    await hold.dispatchEvent(type, { pointerId: 2 })
+  const ripple = hold.locator(".m3-ripple")
+  // Wait past the minimum ripple lifetime so a foreign release cannot pass unnoticed.
+  await ripple.evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished))
+  )
+  assert.equal(await hold.getAttribute("data-press"), "")
+  assert.equal(await ripple.getAttribute("data-pressed"), "")
+  await hold.evaluate((el) => (el.disabled = true))
+  await page
+    .locator("[data-press], .m3-ripple[data-pressed]")
+    .waitFor({ state: "detached" })
 })

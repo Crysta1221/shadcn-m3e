@@ -1,7 +1,8 @@
 import * as React from "react"
 import {
   MessageScroller as MessageScrollerPrimitive,
-  useMessageScroller,
+  useMessageScroller as usePrimitiveScroller,
+  type MessageScrollerScrollOptions,
   useMessageScrollerScrollable,
   useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller"
@@ -9,6 +10,28 @@ import { cn } from "@/lib/m3e/cn"
 import { ArrowDownwardIcon } from "@/components/m3e/symbols"
 
 import { Button } from "@/components/m3e/button"
+
+const reducedMotion = "(prefers-reduced-motion: reduce)"
+
+function scrollOptions(options?: MessageScrollerScrollOptions) {
+  return matchMedia(reducedMotion).matches
+    ? { ...options, behavior: "instant" as const }
+    : options
+}
+
+function useMessageScroller(): ReturnType<typeof usePrimitiveScroller> {
+  const scroller = usePrimitiveScroller()
+  return React.useMemo(
+    () => ({
+      scrollToStart: (options) =>
+        scroller.scrollToStart(scrollOptions(options)),
+      scrollToEnd: (options) => scroller.scrollToEnd(scrollOptions(options)),
+      scrollToMessage: (id, options) =>
+        scroller.scrollToMessage(id, scrollOptions(options)),
+    }),
+    [scroller]
+  )
+}
 
 function MessageScrollerProvider(
   props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>
@@ -81,6 +104,7 @@ function MessageScrollerItem({
 
 function MessageScrollerButton({
   direction = "end",
+  behavior = "smooth",
   className,
   children,
   render,
@@ -89,8 +113,18 @@ function MessageScrollerButton({
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  const [reduced, setReduced] = React.useState(false)
+  React.useEffect(() => {
+    const motion = matchMedia(reducedMotion)
+    const update = () => setReduced(motion.matches)
+    update()
+    motion.addEventListener("change", update)
+    return () => motion.removeEventListener("change", update)
+  }, [])
+
   return (
     <MessageScrollerPrimitive.Button
+      behavior={reduced ? "instant" : behavior}
       data-slot="message-scroller-button"
       data-direction={direction}
       data-variant={variant}

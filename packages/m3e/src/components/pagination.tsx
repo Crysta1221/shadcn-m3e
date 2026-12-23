@@ -6,7 +6,8 @@ import {
   MoreHorizIcon,
 } from "@/components/m3e/symbols"
 
-import { Button } from "@/components/m3e/button"
+import { buttonVariants, type ButtonProps } from "@/components/m3e/button"
+import { Ripple } from "@/components/m3e/ripple"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -39,30 +40,43 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 
 type PaginationLinkProps = {
   isActive?: boolean
-} & Pick<React.ComponentProps<typeof Button>, "size"> &
+} & Pick<ButtonProps, "size"> &
   React.ComponentProps<"a">
 
 function PaginationLink({
   className,
+  children,
   isActive,
   size = "icon",
+  href,
+  onClick,
+  onKeyDown,
   ...props
 }: PaginationLinkProps) {
+  const variant = isActive ? "outline" : "ghost"
+  const disabled =
+    props["aria-disabled"] === true || props["aria-disabled"] === "true"
+
   return (
-    <Button
-      variant={isActive ? "outline" : "ghost"}
-      size={size}
-      className={cn(className)}
-      nativeButton={false}
-      render={
-        <a
-          aria-current={isActive ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
-      }
-    />
+    <a
+      href={disabled ? undefined : href}
+      role={disabled ? "link" : undefined}
+      onClick={disabled ? (event) => event.preventDefault() : onClick}
+      onKeyDown={(event) => {
+        if (disabled && event.key === "Enter") event.preventDefault()
+        else onKeyDown?.(event)
+      }}
+      aria-current={isActive ? "page" : undefined}
+      data-slot="pagination-link"
+      data-active={isActive}
+      data-variant={variant}
+      data-size={size}
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    >
+      <Ripple />
+      {children}
+    </a>
   )
 }
 

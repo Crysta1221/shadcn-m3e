@@ -1347,6 +1347,7 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
       "button",
       "cn",
       "icon",
+      "ripple",
       "styles"
     ],
     "icons": [

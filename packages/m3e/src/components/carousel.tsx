@@ -45,6 +45,7 @@ function Carousel({
   opts,
   setApi,
   plugins,
+  onKeyDown,
   className,
   children,
   ...props
@@ -66,15 +67,26 @@ function Carousel({
   }, [])
 
   const scrollPrev = React.useCallback(() => {
-    api?.scrollPrev()
+    api?.scrollPrev(matchMedia("(prefers-reduced-motion: reduce)").matches)
   }, [api])
 
   const scrollNext = React.useCallback(() => {
-    api?.scrollNext()
+    api?.scrollNext(matchMedia("(prefers-reduced-motion: reduce)").matches)
   }, [api])
 
   const handleKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(event)
+      if (event.defaultPrevented) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        ((target instanceof HTMLElement && target.isContentEditable) ||
+          target.closest(
+            'input, textarea, select, [role="textbox"], [role="slider"]'
+          ))
+      )
+        return
       if (event.key === "ArrowLeft") {
         event.preventDefault()
         scrollPrev()
@@ -83,7 +95,7 @@ function Carousel({
         scrollNext()
       }
     },
-    [scrollPrev, scrollNext]
+    [onKeyDown, scrollPrev, scrollNext]
   )
 
   React.useEffect(() => {
@@ -118,8 +130,9 @@ function Carousel({
         canScrollNext,
       }}
     >
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The carousel region delegates unhandled arrow keys from its controls. */}
       <div
-        onKeyDownCapture={handleKeyDown}
+        onKeyDown={handleKeyDown}
         className={cn("relative", className)}
         role="region"
         aria-roledescription="carousel"

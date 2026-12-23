@@ -66,7 +66,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
-          "flex aspect-video justify-center text-body-small [&_.recharts-cartesian-axis-tick_text]:fill-on-surface-variant [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-outline-variant [&_.recharts-curve.recharts-tooltip-cursor]:stroke-outline-variant [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-outline-variant [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-outline-variant [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+          "flex aspect-video justify-center text-body-small [&_.recharts-cartesian-axis-tick_text]:fill-on-surface-variant [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-outline-variant [&_.recharts-curve.recharts-tooltip-cursor]:stroke-outline-variant [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:focus-ring-inset [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-outline-variant [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-outline-variant [&_.recharts-sector]:focus-ring-inset [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:focus-ring-inset",
           className
         )}
         {...props}
@@ -91,12 +91,18 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
     return null
   }
 
+  // Hex escapes work during SSR too, including for quotes and HTML end tags.
+  const selectorId = id.replace(
+    /[^a-zA-Z0-9_-]/gu,
+    (char) => "\\" + char.codePointAt(0)?.toString(16) + " "
+  )
   return (
     <style
+      data-slot="chart-style"
       dangerouslySetInnerHTML={{
         __html: THEME_NAMES.map(
           (theme) => `
-${THEMES[theme]} [data-chart=${id}] {
+${THEMES[theme]} [data-chart="${selectorId}"] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color =
@@ -190,6 +196,7 @@ function ChartTooltipContent({
 
   return (
     <div
+      data-slot="chart-tooltip-content"
       className={cn(
         "grid min-w-32 items-start gap-1.5 rounded-lg border border-outline-variant bg-surface px-2.5 py-1.5 text-body-small shadow-elevation-2",
         className
@@ -197,76 +204,75 @@ function ChartTooltipContent({
     >
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
-        {payload
-          .filter((item) => item.type !== "none")
-          .map((item, index) => {
-            const key = String(nameKey ?? item.name ?? item.dataKey ?? "value")
-            const itemConfig = getPayloadConfigFromPayload(config, item, key)
-            const indicatorColor = color ?? item.payload?.fill ?? item.color
-            // custom properties: React's CSSProperties has no `--*` keys
-            // oxlint-disable no-unsafe-type-assertion
-            const indicatorStyle = {
-              "--color-bg": indicatorColor,
-              "--color-border": indicatorColor,
-            } as React.CSSProperties
-            // oxlint-enable no-unsafe-type-assertion
+        {payload.map((item, index) => {
+          if (item.type === "none") return null
+          const key = String(nameKey ?? item.name ?? item.dataKey ?? "value")
+          const itemConfig = getPayloadConfigFromPayload(config, item, key)
+          const indicatorColor = color ?? item.payload?.fill ?? item.color
+          // custom properties: React's CSSProperties has no `--*` keys
+          // oxlint-disable no-unsafe-type-assertion
+          const indicatorStyle = {
+            "--color-bg": indicatorColor,
+            "--color-border": indicatorColor,
+          } as React.CSSProperties
+          // oxlint-enable no-unsafe-type-assertion
 
-            return (
-              <div
-                key={index}
-                className={cn(
-                  "flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-on-surface-variant",
-                  indicator === "dot" && "items-center"
-                )}
-              >
-                {formatter && item?.value !== undefined && item.name ? (
-                  formatter(item.value, item.name, item, index, item.payload)
-                ) : (
-                  <>
-                    {itemConfig?.icon ? (
-                      <itemConfig.icon />
-                    ) : (
-                      !hideIndicator && (
-                        <div
-                          className={cn(
-                            "shrink-0 rounded-[2px] border-border bg-(--color-bg)",
-                            {
-                              "h-2.5 w-2.5": indicator === "dot",
-                              "w-1": indicator === "line",
-                              "w-0 border-[1.5px] border-dashed bg-transparent":
-                                indicator === "dashed",
-                              "my-0.5": nestLabel && indicator === "dashed",
-                            }
-                          )}
-                          style={indicatorStyle}
-                        />
-                      )
+          return (
+            <div
+              key={index}
+              className={cn(
+                "flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-on-surface-variant",
+                indicator === "dot" && "items-center"
+              )}
+            >
+              {formatter && item.value !== undefined && item.name != null ? (
+                formatter(item.value, item.name, item, index, payload)
+              ) : (
+                <>
+                  {itemConfig?.icon ? (
+                    <itemConfig.icon />
+                  ) : (
+                    !hideIndicator && (
+                      <div
+                        className={cn(
+                          "shrink-0 rounded-[2px] border-border bg-(--color-bg)",
+                          {
+                            "h-2.5 w-2.5": indicator === "dot",
+                            "w-1": indicator === "line",
+                            "w-0 border-[1.5px] border-dashed bg-transparent":
+                              indicator === "dashed",
+                            "my-0.5": nestLabel && indicator === "dashed",
+                          }
+                        )}
+                        style={indicatorStyle}
+                      />
+                    )
+                  )}
+                  <div
+                    className={cn(
+                      "flex flex-1 justify-between leading-none",
+                      nestLabel ? "items-end" : "items-center"
                     )}
-                    <div
-                      className={cn(
-                        "flex flex-1 justify-between leading-none",
-                        nestLabel ? "items-end" : "items-center"
-                      )}
-                    >
-                      <div className="grid gap-1.5">
-                        {nestLabel ? tooltipLabel : null}
-                        <span className="text-on-surface-variant">
-                          {itemConfig?.label ?? item.name}
-                        </span>
-                      </div>
-                      {item.value != null && (
-                        <span className="font-mono font-medium text-on-surface tabular-nums">
-                          {typeof item.value === "number"
-                            ? item.value.toLocaleString()
-                            : String(item.value)}
-                        </span>
-                      )}
+                  >
+                    <div className="grid gap-1.5">
+                      {nestLabel ? tooltipLabel : null}
+                      <span className="text-on-surface-variant">
+                        {itemConfig?.label ?? item.name}
+                      </span>
                     </div>
-                  </>
-                )}
-              </div>
-            )
-          })}
+                    {item.value != null && (
+                      <span className="font-mono font-medium text-on-surface tabular-nums">
+                        {typeof item.value === "number"
+                          ? item.value.toLocaleString()
+                          : String(item.value)}
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -292,6 +298,7 @@ function ChartLegendContent({
 
   return (
     <div
+      data-slot="chart-legend-content"
       className={cn(
         "flex items-center justify-center gap-4",
         verticalAlign === "top" ? "pb-3" : "pt-3",

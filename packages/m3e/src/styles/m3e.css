@@ -728,8 +728,8 @@
   }
   &[data-ending-style] {
     transition:
-      translate var(--md-sys-motion-spring-fast-effects-duration)
-        var(--md-sys-motion-spring-fast-effects),
+      translate var(--md-sys-motion-spring-fast-spatial-duration)
+        var(--md-sys-motion-spring-fast-spatial),
       opacity var(--md-sys-motion-spring-fast-effects-duration)
         var(--md-sys-motion-spring-fast-effects);
   }

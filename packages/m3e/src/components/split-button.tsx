@@ -14,25 +14,25 @@ import { cn } from "@/lib/m3e/cn"
 const splitSizes = {
   xs: {
     height: 32,
-    offset: "-translate-x-[1px]",
+    offset: "-translate-x-[1px] rtl:translate-x-[1px]",
     inner: "4px",
     pressed: "8px",
-    lead: "pl-3 pr-2.5",
+    lead: "ps-3 pe-2.5",
     trail: "w-12 px-0",
     icon: "size-[22px]",
   },
   sm: {
     height: 40,
-    offset: "-translate-x-[1px]",
+    offset: "-translate-x-[1px] rtl:translate-x-[1px]",
     inner: "4px",
     pressed: "12px",
-    lead: "pl-4 pr-3",
+    lead: "ps-4 pe-3",
     trail: "w-12 px-0",
     icon: "size-[22px]",
   },
   md: {
     height: 56,
-    offset: "-translate-x-[2px]",
+    offset: "-translate-x-[2px] rtl:translate-x-[2px]",
     inner: "4px",
     pressed: "12px",
     lead: "px-6",
@@ -41,7 +41,7 @@ const splitSizes = {
   },
   lg: {
     height: 96,
-    offset: "-translate-x-[3px]",
+    offset: "-translate-x-[3px] rtl:translate-x-[3px]",
     inner: "8px",
     pressed: "20px",
     lead: "px-12",
@@ -50,7 +50,7 @@ const splitSizes = {
   },
   xl: {
     height: 136,
-    offset: "-translate-x-[6px]",
+    offset: "-translate-x-[6px] rtl:translate-x-[6px]",
     inner: "12px",
     pressed: "20px",
     lead: "px-16",
@@ -102,7 +102,7 @@ function SplitButton({
       className={cn(
         s.trail,
         "my-0",
-        "rounded-l-(--split-inner) rounded-r-(--btn-h2) hover:rounded-l-(--split-pressed) focus-visible:rounded-l-(--split-pressed) data-press:rounded-l-(--split-pressed) data-press:rounded-r-(--btn-h2) data-open:rounded-(--btn-h2) data-open:hover:rounded-(--btn-h2) data-open:focus-visible:rounded-(--btn-h2) data-open:data-press:rounded-(--btn-h2)"
+        "rounded-s-(--split-inner) rounded-e-(--btn-h2) hover:rounded-s-(--split-pressed) focus-visible:rounded-s-(--split-pressed) data-press:rounded-s-(--split-pressed) data-press:rounded-e-(--btn-h2) data-open:rounded-(--btn-h2) data-open:hover:rounded-(--btn-h2) data-open:focus-visible:rounded-(--btn-h2) data-open:data-press:rounded-(--btn-h2)"
       )}
       {...trailingProps}
     >
@@ -140,7 +140,7 @@ function SplitButton({
         className={cn(
           s.lead,
           "my-0",
-          "rounded-l-(--btn-h2) rounded-r-(--split-inner) hover:rounded-r-(--split-pressed) focus-visible:rounded-r-(--split-pressed) data-press:rounded-l-(--btn-h2) data-press:rounded-r-(--split-pressed)"
+          "rounded-s-(--btn-h2) rounded-e-(--split-inner) hover:rounded-e-(--split-pressed) focus-visible:rounded-e-(--split-pressed) data-press:rounded-s-(--btn-h2) data-press:rounded-e-(--split-pressed)"
         )}
       >
         {children}
