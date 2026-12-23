@@ -22,15 +22,22 @@ const CONTENT =
   "[&_[data-slot=button]]:bg-transparent [&_[data-slot=toggle]]:bg-transparent"
 
 const toolbarItems = (element: HTMLDivElement) =>
-  Array.from(
-    element.querySelectorAll<HTMLElement>(
-      'button, a[href], input:not([type="hidden"])'
-    )
-  ).filter((item) => item.closest('[role="toolbar"]') === element)
+  Array.from(element.querySelectorAll<HTMLElement>("button, a, input")).filter(
+    (item) => item.closest('[role="toolbar"]') === element
+  )
 
-const available = (item: HTMLElement) =>
-  !item.matches(":disabled") &&
-  !item.closest('[aria-disabled="true"],[inert],[hidden]')
+// Outer panels can hide or disable the whole toolbar without notifying its
+// observer. Keep a tab stop ready for when the panel becomes interactive.
+function available(item: HTMLElement) {
+  if (item.matches('a:not([href]),input[type="hidden"]')) return false
+  const blocked = item.closest(
+    '[disabled],[aria-disabled="true"],[inert],[hidden]'
+  )
+  return (
+    !blocked ||
+    blocked.closest('[role="toolbar"]') !== item.closest('[role="toolbar"]')
+  )
+}
 
 function ToolbarSurface({
   orientation = "horizontal",

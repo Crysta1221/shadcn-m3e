@@ -173,7 +173,9 @@ scope, give `PortalContainer` an element inside `M3ThemeScope`. Pass `null` whil
 that element mounts. Without a container provider, overlays use the page theme.
 Mount a single snackbar host per application.
 
-Use one root theme provider per document. A new color selection or reset
+Use one root theme provider per document. Changing `storageKey` loads the new
+key’s theme or the defaults without writing to either key. Disabling persistence
+starts an in-memory theme with the defaults. A new color selection or reset
 supersedes a pending image extraction. A preview belongs to its mounted image
 picker, so leaving that picker discards pending results.
 

@@ -21,7 +21,7 @@ bun run build           # tsc -b && vp build
 bun run dev:canvas      # the Playground (apps/canvas) on http://localhost:3000
 ```
 
-Before you finish a change: `typecheck`, `lint`, `format`, and `registry:build` when a file in `packages/m3e/src` changed. There is no test runner; UI is verified in the browser (see "Verifying").
+Before you finish a change: `typecheck`, `lint`, `format`, and `registry:build` when a file in `packages/m3e/src` changed. Use `bun run test:components` for Chrome composition regressions and verify the UI in the browser (see "Verifying").
 
 ## Deployment (Cloudflare)
 
@@ -126,6 +126,8 @@ M3E is not M3. Never build a component from memory of the old M3; read the prima
 4. Check it in the browser.
 
 ## Verifying
+
+`bun run test:components` builds the docs CSS and runs the component fixtures in a local installation of Chrome via Playwright Core. After a build, rerun just the browser tests with `node --test packages/m3e/tests/composition.test.mjs`.
 
 - Run the site (`bun run dev`) and look: the pressed shape morph, ripple, spring timing, dark mode (`.dark` on `<html>`), a narrow window (the docs show a bottom navigation bar under `md`).
 - Measure rather than eyeball: read computed styles and bounding boxes with JavaScript, check that a fast click (30ms) releases the control while its ripple finishes, and sample transitions over time. Screenshots alone mislead (phase, load timing).

@@ -36,8 +36,6 @@ export const DEFAULT_M3_THEME: M3Theme = {
 }
 
 type M3ThemeContextValue = {
-  /** Invalidated by the next color choice in this provider. */
-  beginColorSelection: () => AbortSignal
   theme: M3Theme
   /** change any part of the theme; the CSS variables follow at once */
   updateTheme: (patch: Partial<M3Theme>) => void
@@ -53,20 +51,24 @@ type M3ThemeContextValue = {
   css: string
 }
 
-const M3ThemeContext = React.createContext<M3ThemeContextValue | undefined>(
-  undefined
-)
+const M3ThemeContext = React.createContext<
+  | {
+      api: M3ThemeContextValue
+      beginColorSelection: () => AbortSignal
+    }
+  | undefined
+>(undefined)
 
 const STYLE_ID = "m3-theme"
 const HEX = /^#[0-9a-f]{6}$/i
 
-function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
-  if (!persist) return fallback
+function load(key: string | null, fallback: M3Theme): M3Theme | null {
+  if (key === null) return null
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return fallback
+    if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== "object" || parsed === null) return fallback
+    if (typeof parsed !== "object" || parsed === null) return null
     const t: M3Theme = { ...fallback, ...parsed }
     if (!SCHEME_VARIANTS.includes(t.variant)) t.variant = fallback.variant
     if (!SPEC_VERSIONS.includes(t.spec)) t.spec = fallback.spec
@@ -79,7 +81,7 @@ function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
       t.shapeScale = fallback.shapeScale
     return t
   } catch {
-    return fallback
+    return null
   }
 }
 
@@ -113,9 +115,18 @@ export function M3ThemeProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(defaultTheme)]
   )
-  const [theme, setThemeState] = React.useState<M3Theme>(() =>
-    load(storageKey, defaults, persist)
-  )
+  // Bind every edit to the key it came from. Changing accounts must neither
+  // persist the previous account's colors nor remount the application.
+  const key = persist ? storageKey : null
+  const [choice, setChoice] = React.useState(() => ({
+    key,
+    saved: load(key, defaults),
+    edited: false,
+  }))
+  if (choice.key !== key) {
+    setChoice({ key, saved: load(key, defaults), edited: false })
+  }
+  const theme = choice.saved ?? defaults
 
   const css = React.useMemo(
     () =>
@@ -148,52 +159,65 @@ export function M3ThemeProvider({
   React.useLayoutEffect(() => {
     const root = document.documentElement
     const oldMotion = root.dataset.motion
-    const key = "--md-sys-shape-scale"
+    const shapeKey = "--md-sys-shape-scale"
     const scale = String(theme.shapeScale)
-    const previous = root.style.getPropertyValue(key)
-    const priority = root.style.getPropertyPriority(key)
+    const previous = root.style.getPropertyValue(shapeKey)
+    const priority = root.style.getPropertyPriority(shapeKey)
     root.dataset.motion = theme.motion
-    root.style.setProperty(key, scale)
+    root.style.setProperty(shapeKey, scale)
     return () => {
       if (root.dataset.motion === theme.motion) {
         if (oldMotion === undefined) delete root.dataset.motion
         else root.dataset.motion = oldMotion
       }
-      if (root.style.getPropertyValue(key) === scale) {
-        root.style.setProperty(key, previous, priority)
+      if (root.style.getPropertyValue(shapeKey) === scale) {
+        root.style.setProperty(shapeKey, previous, priority)
       }
     }
   }, [theme.motion, theme.shapeScale])
 
-  // Persist only committed state. React may replay state updaters.
   React.useEffect(() => {
-    if (!persist) return
+    if (!choice.edited || choice.key === null) return
     try {
-      if (theme === defaults) localStorage.removeItem(storageKey)
-      else localStorage.setItem(storageKey, JSON.stringify(theme))
+      if (choice.saved === null) localStorage.removeItem(choice.key)
+      else localStorage.setItem(choice.key, JSON.stringify(choice.saved))
     } catch {
       // Storage may be full or blocked. The theme still applies.
     }
-  }, [theme, defaults, persist, storageKey])
+  }, [choice])
 
   const selection = React.useRef<AbortController | null>(null)
-  React.useLayoutEffect(() => () => selection.current?.abort(), [])
+  React.useLayoutEffect(() => () => selection.current?.abort(), [key])
   const beginColorSelection = React.useCallback(() => {
     selection.current?.abort()
     selection.current = new AbortController()
     return selection.current.signal
   }, [])
 
-  const updateTheme = React.useCallback((patch: Partial<M3Theme>) => {
-    if (patch.source || patch.variant) selection.current?.abort()
-    setThemeState((prev) => ({ ...prev, ...patch }))
-  }, [])
+  const edit = React.useCallback(
+    (change: (prev: M3Theme) => M3Theme) => {
+      setChoice((prev) => ({
+        key: prev.key,
+        saved: change(prev.saved ?? defaults),
+        edited: true,
+      }))
+    },
+    [defaults]
+  )
+
+  const updateTheme = React.useCallback(
+    (patch: Partial<M3Theme>) => {
+      if (patch.source || patch.variant) selection.current?.abort()
+      edit((prev) => ({ ...prev, ...patch }))
+    },
+    [edit]
+  )
 
   const setSeedColor = React.useCallback(
     (hex: string, patch?: Partial<M3Theme>) => {
       if (!HEX.test(hex)) return
       selection.current?.abort()
-      setThemeState((prev) => {
+      edit((prev) => {
         const variant =
           prev.variant === "baseline" || prev.variant === "image"
             ? "tonalSpot"
@@ -201,22 +225,18 @@ export function M3ThemeProvider({
         return { ...prev, source: { primary: hex }, variant, ...patch }
       })
     },
-    []
+    [edit]
   )
 
   const resetTheme = React.useCallback(() => {
     selection.current?.abort()
-    setThemeState(defaults)
-  }, [defaults])
+    setChoice((prev) => ({ key: prev.key, saved: null, edited: true }))
+  }, [])
 
   const value = React.useMemo(
     () => ({
       beginColorSelection,
-      theme,
-      updateTheme,
-      setSeedColor,
-      resetTheme,
-      css,
+      api: { theme, updateTheme, setSeedColor, resetTheme, css },
     }),
     [beginColorSelection, theme, updateTheme, setSeedColor, resetTheme, css]
   )
@@ -226,8 +246,13 @@ export function M3ThemeProvider({
   )
 }
 
-export function useM3Theme() {
+/** @internal Shared with the optional image picker. */
+export function useThemeContext() {
   const ctx = React.useContext(M3ThemeContext)
   if (!ctx) throw new Error("useM3Theme must be used within an M3ThemeProvider")
   return ctx
+}
+
+export function useM3Theme() {
+  return useThemeContext().api
 }

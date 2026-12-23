@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { useM3Theme } from "@/components/m3e/m3-theme-provider"
+import { useThemeContext } from "@/components/m3e/m3-theme-provider"
 import {
   extractSwatches,
   resolveImage,
@@ -26,7 +26,10 @@ export type { ImageSwatch, ThemeImage }
  * ```
  */
 export function useImageTheme() {
-  const { updateTheme, beginColorSelection } = useM3Theme()
+  const {
+    api: { updateTheme },
+    beginColorSelection,
+  } = useThemeContext()
   const [swatches, setSwatches] = React.useState<ImageSwatch[]>([])
   const [preview, setPreview] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(false)

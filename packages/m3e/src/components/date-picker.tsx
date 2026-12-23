@@ -576,6 +576,8 @@ function DatePicker(props: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
   const anchor = React.useRef<HTMLDivElement>(null)
 
+  if (disabled && open) setOpen(false)
+
   // the date changed from outside: show it
   if (seen?.getTime() !== date?.getTime()) {
     setSeen(date)
@@ -590,7 +592,7 @@ function DatePicker(props: DatePickerProps) {
   }
 
   return (
-    <Popover open={!disabled && open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen}>
       <div ref={anchor} className={cn("w-64", className)}>
         <TextField
           label={label}
