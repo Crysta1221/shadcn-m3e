@@ -241,18 +241,38 @@ void test("a group releases its flex basis without restoring stale React styles"
   const play = page.getByRole("button", { name: "Play" })
   await play.hover()
   await page.mouse.down()
-  await page.waitForFunction(
-    () => document.querySelector("button").offsetWidth === 115
-  )
+  await page.waitForFunction(() => {
+    const button = document.querySelector("button")
+    return (
+      button.offsetWidth === 115 &&
+      !button.getAnimations().some((a) => a.transitionProperty === "flex-basis")
+    )
+  })
   await render("standard", "160")
   await page.waitForFunction(
     () => document.querySelector("button").style.width === "160px"
   )
+  // Check the return path as well as the final inline styles. A stale
+  // basis shrinks towards 100px and jumps to 160px on the last frame.
+  await play.evaluate((button) => {
+    window.returnWidths = []
+    const sample = () => {
+      window.returnWidths.push(button.offsetWidth)
+      if (button.closest("[data-expanding]")) requestAnimationFrame(sample)
+    }
+    sample()
+  })
   await page.mouse.up()
   await page.waitForFunction(
     () =>
       !document.querySelector("[data-expanding]") &&
-      document.querySelector("button").offsetWidth === 160
+      window.returnWidths.at(-1) === 160
+  )
+  const widths = await page.evaluate(() => window.returnWidths)
+  assert.ok(Math.min(...widths) >= 115, widths.join(", "))
+  assert.ok(
+    widths.some((width) => width > 115 && width < 160),
+    widths.join(", ")
   )
   assert.deepEqual(
     await play.evaluate((el) => [

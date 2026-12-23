@@ -10,8 +10,8 @@ const EXPANDED_RATIO = 0.15
  * (`transition-shape`). Mirrors Compose's ButtonGroup and matraic/m3e.
  *
  * Only the temporary flex basis belongs to the group. React can change an
- * item's width or shrink policy even during a press. Removing the basis
- * reveals the latest layout once the return transition finishes.
+ * item's width or shrink policy even during a press. On release, animate
+ * to that latest layout before handing sizing back to the browser.
  */
 export function useStandardGroup(
   ref: React.RefObject<HTMLElement | null>,
@@ -39,13 +39,21 @@ export function useStandardGroup(
       if (widths.size !== items.length || items.some((el) => !widths.has(el)))
         restore()
       const index = items.findIndex((el) => el.hasAttribute("data-press"))
-      if (!widths.size) {
-        if (index < 0) return
-        for (const el of items) widths.set(el, el.getBoundingClientRect().width)
+      const releasing = index < 0
+      if (!widths.size && releasing) return
+      if (!widths.size || releasing) {
+        const measure = () =>
+          items.map((el) => el.getBoundingClientRect().width)
+        const start = measure()
+        // Measure the current resting layout on release. React may have
+        // changed a width, label or shrink policy while the group was pressed.
+        if (releasing) group.removeAttribute("data-expanding")
+        const rest = releasing ? measure() : start
         group.setAttribute("data-expanding", "")
-        for (const [el, base] of widths) {
-          el.style.setProperty("--m3-group-basis", `${base}px`)
-        }
+        items.forEach((el, i) => {
+          widths.set(el, rest[i])
+          el.style.setProperty("--m3-group-basis", `${start[i]}px`)
+        })
         // Establish numeric starting widths before applying the spring.
         group.getBoundingClientRect()
       }
@@ -57,7 +65,7 @@ export function useStandardGroup(
           i === index ? extra : Math.abs(i - index) === 1 ? -share : 0
         el.style.setProperty("--m3-group-basis", `${widths.get(el)! + delta}px`)
       })
-      if (index >= 0) return
+      if (!releasing) return
 
       const transitions = items
         .flatMap((el) => el.getAnimations())
@@ -70,7 +78,15 @@ export function useStandardGroup(
       })
     }
 
-    const observer = new MutationObserver(layout)
+    const observer = new MutationObserver((records) => {
+      // Ripple nodes inside a button must not restart its return spring.
+      if (
+        records.some(({ type, target }) =>
+          type === "childList" ? target === group : target.parentNode === group
+        )
+      )
+        layout()
+    })
     observer.observe(group, {
       childList: true,
       subtree: true,

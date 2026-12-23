@@ -416,6 +416,8 @@
    https://m3.material.io/components/button-groups/specs */
 @utility m3-button-group {
   &[data-expanding] > * {
+    /* The basis owns the spring. Keep the resting width measurable. */
+    --m3-width-duration: 0s;
     flex-basis: var(--m3-group-basis);
     flex-shrink: 0;
   }
@@ -790,6 +792,7 @@
  * (M3E standard button group expansion) on the fast spatial spring.
  */
 @utility transition-shape {
+  --m3-width-duration: var(--md-sys-motion-spring-fast-spatial-duration);
   transition-property:
     border-radius, background-color, color, border-color, box-shadow,
     outline-color, padding, width, min-width, flex-grow, flex-basis;
@@ -803,8 +806,7 @@
     var(--md-sys-motion-spring-fast-effects-duration),
     var(--md-sys-motion-spring-fast-effects-duration),
     var(--md-sys-motion-spring-fast-effects-duration),
-    var(--md-sys-motion-spring-fast-spatial-duration),
-    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration), var(--m3-width-duration),
     var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration);
