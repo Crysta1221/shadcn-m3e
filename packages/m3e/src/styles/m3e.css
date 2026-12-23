@@ -682,6 +682,13 @@
     max-width: min(640px, 100% - 112px);
     max-height: calc(100% - 56px);
   }
+
+  @media (width > 640px) {
+    &[data-viewport] {
+      max-width: min(640px, 100% - 112px);
+      max-height: calc(100% - 56px);
+    }
+  }
 }
 
 @utility motion-sheet {

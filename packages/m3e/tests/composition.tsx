@@ -110,6 +110,23 @@ const cases = (value: string) => ({
       </Activity>
     </StrictMode>
   ),
+  stacked: (
+    <PortalContainer container={document.getElementById("host")}>
+      <Sheet defaultOpen>
+        <SheetContent side="bottom" className={value}>
+          <SheetTitle>Sheet</SheetTitle>
+          <input type="checkbox" aria-label="Confirm" />
+        </SheetContent>
+      </Sheet>
+    </PortalContainer>
+  ),
+  rootSheet: (
+    <Sheet defaultOpen>
+      <SheetContent side="bottom">
+        <SheetTitle>Sheet</SheetTitle>
+      </SheetContent>
+    </Sheet>
+  ),
   accounts: <Accounts />,
   theme: (
     <M3ThemeProvider storageKey={value}>

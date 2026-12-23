@@ -18,17 +18,6 @@ function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
 
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  const container = usePortalContainer()
-  return (
-    <SheetPrimitive.Portal
-      container={container}
-      data-slot="sheet-portal"
-      {...props}
-    />
-  )
-}
-
 function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   return (
     <SheetPrimitive.Backdrop
@@ -49,13 +38,16 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const container = usePortalContainer()
   return (
-    <SheetPortal
-      // Measure the popup's containing block. A portal in the normal flex
-      // flow can shrink to zero because all its children are fixed.
+    <SheetPrimitive.Portal
+      container={container}
+      data-slot="sheet-portal"
+      // Measure embedded hosts outside flex/grid flow without stacking the
+      // portal. At the root a positioned body can be narrower than the viewport.
       className={
-        side === "bottom"
-          ? "@container/m3-sheet fixed inset-x-0 top-0 z-50"
+        side === "bottom" && container !== undefined
+          ? "@container/m3-sheet absolute inset-x-0 top-0"
           : undefined
       }
     >
@@ -63,6 +55,9 @@ function SheetContent({
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
+        data-viewport={
+          side === "bottom" && container === undefined ? "" : undefined
+        }
         className={cn(
           "fixed z-50 flex motion-sheet flex-col bg-surface-container-low text-body-medium text-on-surface-variant shadow-elevation-1 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:m3-bottom-sheet data-[side=bottom]:h-auto data-[side=bottom]:overflow-y-auto data-[side=bottom]:rounded-t-2xl data-[side=bottom]:[--sheet-from:0_100%] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-[min(75%,24rem)] data-[side=left]:rounded-r-lg data-[side=left]:[--sheet-from:-100%_0] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-[min(75%,24rem)] data-[side=right]:rounded-l-lg data-[side=right]:[--sheet-from:100%_0] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:rounded-b-2xl data-[side=top]:[--sheet-from:0_-100%]",
           className
@@ -86,7 +81,7 @@ function SheetContent({
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>
-    </SheetPortal>
+    </SheetPrimitive.Portal>
   )
 }
 

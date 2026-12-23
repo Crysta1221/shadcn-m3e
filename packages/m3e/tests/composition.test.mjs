@@ -369,3 +369,37 @@ void test("layout theme edits survive StrictMode replay and stale account callba
   assert.deepEqual(result, [null, 0])
 })
 
+void test("bottom sheets preserve popup stacking, backdrop clicks and viewport anchoring", async (t) => {
+  const { page, render } = await fixture(t)
+  // The docs build does not scan the fixture's consumer utilities.
+  await page.addStyleTag({ content: ".z-\\[100\\]{z-index:100}" })
+  await render("stacked", "z-[100]")
+  const popup = page.locator('[data-slot="sheet-content"]')
+  await popup.waitFor()
+  await page.locator("#host").evaluate((host) => {
+    const sibling = host.appendChild(document.createElement("div"))
+    sibling.style.cssText =
+      "position:fixed;inset:auto 0 0;height:48px;z-index:60"
+  })
+  await page.getByRole("checkbox").check()
+  await page.mouse.click(100, 100)
+  await popup.waitFor({ state: "detached" })
+
+  await page.setViewportSize({ width: 700, height: 720 })
+  await page.evaluate(() => {
+    document.body.style.cssText =
+      "position:relative;width:600px;margin:auto;height:2000px"
+    scrollTo(0, 450)
+  })
+  await render("rootSheet")
+  await popup.waitFor()
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-slot="sheet-content"]')
+        .getBoundingClientRect().bottom === innerHeight
+  )
+  assert.equal(await page.evaluate(() => scrollY), 450)
+  assert.equal(await popup.evaluate((el) => el.offsetWidth), 588)
+})
+
