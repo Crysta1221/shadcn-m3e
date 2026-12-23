@@ -8,28 +8,28 @@ import { cn } from "@/lib/m3e/cn"
  *   FloatingToolbar — 64dp pill, elevation 3, 8dp padding, 4dp between items,
  *                     16dp from the screen edge. `standard` is
  *                     surface-container; `vibrant` is primary-container with
- *                     on-primary-container content. Selected buttons in the
- *                     vibrant toolbar sit on surface-container.
+ *                     on-primary-container content.
  *   DockedToolbar   — full-width 64dp bar on surface-container, 16dp side
  *                     padding, items spread 4–32dp apart.
  *
  * Put icon buttons (`<Button variant="text" size="icon">`) or toggles
  * (`<Toggle>`) inside; they pick up the toolbar's colors.
  */
+// Preserve each filled or selected control's own container/content pair.
 const CONTENT =
-  // buttons and toggles inherit the toolbar content color, and their selected
-  // state reads from the container
-  "[&_[data-slot=button]]:bg-transparent [&_[data-slot=toggle]]:bg-transparent"
+  "[&_:is([data-slot=button],[data-slot=toggle]):is(:not([data-variant]),[data-variant=text],[data-variant=ghost],[data-variant=link],[data-variant=outline],[data-variant=outlined]):not([data-pressed],[aria-pressed=true],[data-selected])]:text-inherit"
 
 const toolbarItems = (element: HTMLDivElement) =>
-  Array.from(element.querySelectorAll<HTMLElement>("button, a, input")).filter(
-    (item) => item.closest('[role="toolbar"]') === element
-  )
+  Array.from(
+    element.querySelectorAll<HTMLElement>(
+      ':is(button,a,input,[role="checkbox"]):not([aria-hidden="true"],input[type="hidden"])'
+    )
+  ).filter((item) => item.closest('[role="toolbar"]') === element)
 
 // Outer panels can hide or disable the whole toolbar without notifying its
 // observer. Keep a tab stop ready for when the panel becomes interactive.
 function available(item: HTMLElement) {
-  if (item.matches('a:not([href]),input[type="hidden"]')) return false
+  if (item.matches("a:not([href])")) return false
   const toolbar = item.closest('[role="toolbar"]')
   const blocked = item.closest('[aria-disabled="true"],[inert],[hidden]')
   if (blocked && toolbar?.contains(blocked)) return false
@@ -69,6 +69,8 @@ function ToolbarSurface({
       attributeFilter: [
         "disabled",
         "aria-disabled",
+        "aria-hidden",
+        "role",
         "inert",
         "hidden",
         "href",
@@ -101,7 +103,20 @@ function ToolbarSurface({
         if (
           event.defaultPrevented ||
           !(event.target instanceof HTMLElement) ||
-          event.target.matches('input,textarea,[contenteditable="true"]')
+          event.target.closest('[role="radiogroup"]') ||
+          event.target.isContentEditable ||
+          event.target.matches("textarea,select") ||
+          (event.target instanceof HTMLInputElement &&
+            ![
+              "checkbox",
+              "radio",
+              "button",
+              "submit",
+              "reset",
+              "image",
+              "file",
+              "color",
+            ].includes(event.target.type))
         )
           return
         const controls = toolbarItems(event.currentTarget).filter(available)
@@ -145,10 +160,8 @@ const floatingToolbarVariants = cva(
   {
     variants: {
       variant: {
-        standard:
-          "bg-surface-container text-on-surface-variant [&_[data-slot=button]]:text-on-surface-variant [&_[data-slot=toggle]]:text-on-surface-variant [&_[data-slot=toggle][data-pressed]]:bg-secondary-container [&_[data-slot=toggle][data-pressed]]:text-on-secondary-container",
-        vibrant:
-          "bg-primary-container text-on-primary-container [&_[data-slot=button]]:text-on-primary-container [&_[data-slot=toggle]]:text-on-primary-container [&_[data-slot=toggle][data-pressed]]:bg-surface-container [&_[data-slot=toggle][data-pressed]]:text-on-surface",
+        standard: "bg-surface-container text-on-surface-variant",
+        vibrant: "bg-primary-container text-on-primary-container",
       },
       orientation: {
         horizontal: "h-16",
@@ -190,7 +203,8 @@ function DockedToolbar({ className, ...props }: React.ComponentProps<"div">) {
       role="toolbar"
       data-slot="docked-toolbar"
       className={cn(
-        "flex h-16 w-full items-center justify-between gap-1 bg-surface-container px-4 text-on-surface-variant [&_[data-slot=button]]:text-on-surface-variant",
+        "flex h-16 w-full items-center justify-between gap-1 bg-surface-container px-4 text-on-surface-variant",
+        CONTENT,
         className
       )}
       {...props}

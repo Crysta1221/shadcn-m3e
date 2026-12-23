@@ -59,6 +59,35 @@ function SelectTrigger({
   /** helper text under the field */
   supporting?: React.ReactNode
 }) {
+  const labelId = React.useId()
+  const supportId = React.useId()
+  const element = React.isValidElement<React.AriaAttributes>(props.render)
+    ? props.render
+    : null
+  // An explicit name on either side of the composition takes precedence.
+  if (
+    label &&
+    !props["aria-label"] &&
+    !element?.props["aria-label"] &&
+    !element?.props["aria-labelledby"]
+  ) {
+    props["aria-labelledby"] ??= labelId
+  }
+  const existing = element?.props["aria-describedby"]
+  if (supporting || existing) {
+    const describedBy = [
+      props["aria-describedby"],
+      existing,
+      supporting && supportId,
+    ]
+      .filter(Boolean)
+      .join(" ")
+    if (element && existing)
+      props.render = React.cloneElement(element, {
+        "aria-describedby": describedBy,
+      })
+    else props["aria-describedby"] = describedBy
+  }
   const filled = variant === "filled"
   const trigger = (
     <SelectPrimitive.Trigger
@@ -82,8 +111,8 @@ function SelectTrigger({
     >
       {label && (
         <span
+          id={labelId}
           data-slot="select-label"
-          aria-hidden
           className={cn(
             "pointer-events-none absolute text-label-small text-on-surface-variant",
             filled
@@ -107,6 +136,7 @@ function SelectTrigger({
     <span data-slot="select-field" className="inline-flex w-fit flex-col gap-1">
       {trigger}
       <span
+        id={supportId}
         data-slot="select-supporting"
         className="px-4 text-body-small text-on-surface-variant"
       >

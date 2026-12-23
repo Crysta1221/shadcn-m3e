@@ -107,7 +107,13 @@ import {
   FabMenuItem,
 } from "@/components/m3e/fab-menu"
 import { SearchView, SearchResult } from "@/components/m3e/search"
-import { Sidebar, SidebarProvider, SidebarRail } from "@/components/m3e/sidebar"
+import {
+  Sidebar,
+  SidebarProvider,
+  SidebarRail,
+  SidebarMenuButton,
+  SidebarTrigger,
+} from "@/components/m3e/sidebar"
 import {
   Toaster as SnackbarHost,
   toast as snackbar,
@@ -121,7 +127,22 @@ import {
 } from "@/components/m3e/m3-theme-provider"
 import { useImageTheme } from "@/components/m3e/use-image-theme"
 import { DatePicker, DatePickerModal } from "@/components/m3e/date-picker"
-import { DockedToolbar } from "@/components/m3e/toolbar"
+import { NavigationBar, NavigationBarItem } from "@/components/m3e/navigation"
+import { InputChip } from "@/components/m3e/chip"
+import { Toggle } from "@/components/m3e/toggle"
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/m3e/tooltip"
+import {
+  Item,
+  ItemGroup,
+  ItemTitle,
+  ItemDescription,
+  ItemMedia,
+} from "@/components/m3e/item"
+import { DockedToolbar, FloatingToolbar } from "@/components/m3e/toolbar"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/m3e/tabs"
 
 function ThemeActions({ leave }: { leave: () => void }) {
@@ -368,6 +389,150 @@ const longText = "Review these details before continuing. ".repeat(50)
 const august = new Date(2026, 7, 14)
 const root = createRoot(document.getElementById("root")!)
 const cases = (value: string) => ({
+  navigation: (
+    <>
+      <Tabs orientation="vertical" defaultValue="a">
+        <TabsList>
+          <TabsTrigger value="a">First</TabsTrigger>
+          <TabsTrigger value="b">Next</TabsTrigger>
+          <TabsTrigger value="c" disabled>
+            Locked
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <NavigationBar>
+        <NavigationBarItem icon="home" label="Home" />
+      </NavigationBar>
+      <DockedToolbar>
+        <button>Start</button>
+        <Checkbox aria-label="Pin" />
+        <Button variant="filled">Save</Button>
+      </DockedToolbar>
+      <FloatingToolbar variant="vibrant">
+        <RadioGroup defaultValue="a">
+          <RadioGroupItem aria-label="A" value="a" />
+          <RadioGroupItem aria-label="B" value="b" />
+        </RadioGroup>
+        <Button variant="filled">Send</Button>
+        <Toggle variant="filled" defaultPressed>
+          Bold
+        </Toggle>
+      </FloatingToolbar>
+    </>
+  ),
+  sidebar: (
+    <SidebarProvider
+      key={value}
+      isMobile={value === "mobile"}
+      defaultOpen={value !== "icon"}
+    >
+      <Sidebar
+        id="panel"
+        aria-label="Destinations"
+        className="example"
+        collapsible={value === "icon" ? "icon" : "offcanvas"}
+      >
+        <SidebarMenuButton>
+          <svg aria-hidden />
+          <span>Inbox</span>
+        </SidebarMenuButton>
+        <SidebarTrigger />
+        <SidebarRail />
+      </Sidebar>
+      <SidebarTrigger hidden />
+      <SidebarTrigger disabled />
+      <SidebarTrigger id="available" />
+    </SidebarProvider>
+  ),
+  search: (
+    <>
+      <button>Outside</button>
+      <SearchView variant={value.startsWith("full") ? "fullscreen" : "docked"}>
+        <SearchResult hidden>Hidden</SearchResult>
+        <div hidden>
+          <SearchResult>Hidden group</SearchResult>
+        </div>
+        {!value && (
+          <SearchResult id="first" icon="home">
+            Home
+          </SearchResult>
+        )}
+        <SearchResult id="next" hidden={value === "full-hidden"}>
+          Work
+        </SearchResult>
+      </SearchView>
+    </>
+  ),
+  labels: (
+    <>
+      <Select>
+        <SelectTrigger label="Fruit" supporting="Pick one">
+          Apple
+        </SelectTrigger>
+      </Select>
+      <Select>
+        <SelectTrigger
+          label="Visible"
+          supporting="Pick two"
+          aria-describedby="extra"
+          render={<button aria-label="Custom" aria-describedby="hint" />}
+        >
+          Pear
+        </SelectTrigger>
+      </Select>
+      <span id="hint">Details</span>
+      <span id="extra">Extra</span>
+      <Tooltip>
+        <TooltipTrigger
+          delay={0}
+          aria-label="Info"
+          aria-describedby="extra"
+          render={<Button aria-describedby="hint" />}
+        >
+          ?
+        </TooltipTrigger>
+        <TooltipTrigger delay={0}>More</TooltipTrigger>
+        <TooltipContent
+          ref={markRef}
+          id={value || undefined}
+          hidden={value === "hidden"}
+        >
+          About fruit
+        </TooltipContent>
+      </Tooltip>
+      <InputChip
+        onClick={() => (document.title += "edit")}
+        onRemove={() => (document.title += "remove")}
+      >
+        A
+      </InputChip>
+      <Toggle selectedIcon={<svg aria-hidden />} selectedLabel={false}>
+        Star
+      </Toggle>
+    </>
+  ),
+  items: (
+    <ItemGroup>
+      <Item variant="segmented" data-selected="">
+        <ItemTitle>Title</ItemTitle>
+        <ItemDescription>Description</ItemDescription>
+      </Item>
+      <Item
+        variant="segmented"
+        data-selected="false"
+        render={<button type="button" aria-label="Edit" />}
+      >
+        <ItemMedia>Icon</ItemMedia>Edit
+      </Item>
+      <Item variant="segmented" interactive aria-disabled="true">
+        Disabled
+      </Item>
+      <Item variant="segmented" render={<button type="button">Own</button>} />
+      <Item interactive={!!value}>
+        <input aria-label="Draft" />
+      </Item>
+    </ItemGroup>
+  ),
   longDialog: (
     <Dialog key={value} defaultOpen>
       <DialogContent>

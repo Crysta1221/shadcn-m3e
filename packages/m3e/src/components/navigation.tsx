@@ -78,8 +78,8 @@ function NavItem({
       />
     ) : null
 
-  const indicatorState =
-    "group-data-active/nav-item:bg-secondary-container group-focus-visible/nav-item:outline-3 group-focus-visible/nav-item:outline-offset-2 group-focus-visible/nav-item:outline-secondary"
+  const indicatorFocus =
+    "group-focus-visible/nav-item:outline-3 group-focus-visible/nav-item:outline-offset-2 group-focus-visible/nav-item:outline-secondary"
 
   const content = horizontal ? (
     // icon and label share one pill (bar: 40dp, rail: 56dp)
@@ -94,7 +94,8 @@ function NavItem({
         aria-hidden
         className={cn(
           "pointer-events-none absolute inset-0 overflow-hidden rounded-full transition-[background-color] motion-effects-default group-hover/nav-item:bg-on-surface/8",
-          indicatorState,
+          indicatorFocus,
+          "group-data-active/nav-item:bg-secondary-container",
           "group-data-active/nav-item:group-hover/nav-item:bg-[color-mix(in_srgb,var(--md-sys-color-on-secondary-container)_8%,var(--md-sys-color-secondary-container))]"
         )}
       >
@@ -121,17 +122,17 @@ function NavItem({
       <span className="relative grid h-8 w-14 place-items-center text-on-surface-variant transition-colors motion-effects-default group-data-active/nav-item:text-on-secondary-container">
         <span
           aria-hidden
+          className="pointer-events-none absolute inset-0 origin-center scale-x-0 overflow-hidden rounded-full bg-secondary-container transition-transform motion-spatial-fast group-data-active/nav-item:scale-x-100"
+        />
+        <span
+          aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-0 origin-center scale-x-0 overflow-hidden rounded-full bg-secondary-container transition-transform motion-spatial-fast group-data-active/nav-item:scale-x-100",
-            indicatorState
+            "pointer-events-none absolute inset-0 overflow-hidden rounded-full transition-colors motion-effects-default group-hover/nav-item:bg-on-surface/8 group-data-active/nav-item:group-hover/nav-item:bg-transparent",
+            indicatorFocus
           )}
         >
           <Ripple />
         </span>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-full transition-colors motion-effects-default group-hover/nav-item:bg-on-surface/8 group-data-active/nav-item:group-hover/nav-item:bg-transparent"
-        />
         <span className="relative">{glyph}</span>
         {badgeNode}
       </span>

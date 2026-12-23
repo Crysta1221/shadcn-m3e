@@ -68,10 +68,13 @@ function Toggle({
     /** shown instead of the label while selected */
     selectedLabel?: ReactNode
   }) {
-  const swaps = selectedIcon !== undefined || selectedLabel !== undefined
+  const hasSelectedLabel =
+    selectedLabel != null && typeof selectedLabel !== "boolean"
+  const swaps = selectedIcon !== undefined || hasSelectedLabel
   return (
     <TogglePrimitive
       data-slot="toggle"
+      data-variant={variant === "default" ? undefined : variant}
       data-size={size}
       data-shape={shape}
       className={cn(toggleVariants({ variant, size, shape, className }))}
@@ -80,7 +83,16 @@ function Toggle({
       <Ripple />
       {swaps ? (
         <>
-          <span className="contents group-data-pressed/toggle:hidden">
+          <span
+            className={cn(
+              "contents",
+              hasSelectedLabel ||
+                props["aria-label"] ||
+                props["aria-labelledby"]
+                ? "group-data-pressed/toggle:hidden"
+                : "group-data-pressed/toggle:sr-only group-data-pressed/toggle:absolute! group-data-pressed/toggle:block"
+            )}
+          >
             {children}
           </span>
           <span className="hidden items-center gap-[inherit] group-data-pressed/toggle:inline-flex">

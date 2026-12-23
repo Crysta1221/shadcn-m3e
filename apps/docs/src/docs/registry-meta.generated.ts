@@ -1120,6 +1120,7 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
     ],
     "registryDependencies": [
       "cn",
+      "ripple",
       "separator",
       "styles"
     ],

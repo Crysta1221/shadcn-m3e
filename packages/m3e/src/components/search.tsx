@@ -71,17 +71,71 @@ function SearchView({
   const listId = React.useId()
   const [activeId, setActiveId] = React.useState<string | null>(null)
 
+  const pendingArrow = React.useRef<{ query: string; index: number } | null>(
+    null
+  )
+  const [list, setList] = React.useState<HTMLDivElement | null>(null)
+
+  // Controlled closes can bypass setOpen, including when the list unmounts.
+  if (!open && activeId !== null) setActiveId(null)
+
+  const options = React.useCallback(() => {
+    return Array.from(
+      list?.querySelectorAll<HTMLButtonElement>(
+        '[role="option"]:not(:disabled):not([aria-disabled="true"])'
+      ) ?? []
+    ).filter((option) => !option.closest("[hidden]"))
+  }, [list])
+
+  const highlight = React.useCallback((option?: HTMLButtonElement) => {
+    setActiveId(option?.id ?? null)
+    option?.scrollIntoView({ block: "nearest" })
+  }, [])
+
+  // Switching variants replaces the list, even if the active ID stays the same.
+  React.useLayoutEffect(() => {
+    if (!open || pendingArrow.current?.query !== value)
+      pendingArrow.current = null
+    if (!open || !list) return undefined
+    if (pendingArrow.current) {
+      highlight(options().at(pendingArrow.current.index))
+      pendingArrow.current = null
+    }
+    if (!activeId) return undefined
+    const reconcile = () => {
+      if (!options().some((option) => option.id === activeId)) setActiveId(null)
+    }
+    reconcile()
+    const observer = new MutationObserver(reconcile)
+    observer.observe(list, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["id", "role", "disabled", "aria-disabled", "hidden"],
+    })
+    return () => observer.disconnect()
+  }, [open, value, list, activeId, options, highlight])
+
   const setValue = (v: string) => {
+    pendingArrow.current = null
+    setActiveId(null)
     setInnerValue(v)
     onValueChange?.(v)
   }
   const setOpen = React.useCallback(
-    (next: boolean) => {
+    (next: boolean, arrow?: "ArrowDown" | "ArrowUp") => {
+      pendingArrow.current = arrow
+        ? { query: value, index: arrow === "ArrowDown" ? 0 : -1 }
+        : null
       setInnerOpen(next)
       onOpenChange?.(next)
     },
-    [onOpenChange]
+    [onOpenChange, value]
   )
+
+  const close = React.useCallback(() => {
+    input.current?.focus()
+    setOpen(false)
+  }, [setOpen])
 
   React.useEffect(() => {
     if (!open) return undefined
@@ -99,9 +153,7 @@ function SearchView({
         ref.current?.contains(e.target)
       ) {
         e.preventDefault()
-        input.current?.focus()
-        setOpen(false)
-        setActiveId(null)
+        close()
       }
     }
     document.addEventListener("pointerdown", onDown)
@@ -110,13 +162,8 @@ function SearchView({
       document.removeEventListener("pointerdown", onDown)
       document.removeEventListener("keydown", onKey)
     }
-  }, [open, variant, setOpen])
+  }, [open, variant, setOpen, close])
 
-  const close = React.useCallback(() => {
-    input.current?.focus()
-    setOpen(false)
-    setActiveId(null)
-  }, [setOpen])
   const context = React.useMemo(
     () => ({ activeId, activate: setActiveId, close }),
     [activeId, close]
@@ -142,11 +189,7 @@ function SearchView({
             size="icon"
             aria-label="Back"
             className="text-on-surface"
-            onClick={() => {
-              input.current?.focus()
-              setOpen(false)
-              setActiveId(null)
-            }}
+            onClick={close}
           >
             <Icon name="arrow_back" />
           </Button>
@@ -166,50 +209,43 @@ function SearchView({
         value={value}
         placeholder={placeholder}
         onChange={(e) => {
+          if (!open) setOpen(true)
           setValue(e.target.value)
-          setActiveId(null)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (!open) setOpen(true)
+        }}
+        onClick={() => {
+          if (!open) setOpen(true)
+        }}
         onKeyDown={(e) => {
-          const options = Array.from(
-            ref.current?.querySelectorAll<HTMLButtonElement>(
-              '[role="option"]:not([disabled]):not([aria-disabled="true"])'
-            ) ?? []
-          )
-          const current = options.findIndex((option) => option.id === activeId)
+          const items = options()
+          const current = items.findIndex((option) => option.id === activeId)
           if (e.key === "Enter") {
             if (open && current >= 0) {
               e.preventDefault()
-              options[current].click()
+              items[current].click()
             } else onSubmit?.(value)
             return
           }
           if (e.key === "Tab") {
             setOpen(false)
-            setActiveId(null)
             return
           }
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault()
-            setOpen(true)
-            const next =
-              e.key === "ArrowDown"
-                ? (current + 1) % options.length
-                : current < 0
-                  ? options.length - 1
-                  : (current - 1 + options.length) % options.length
-            const option = options[next]
-            if (option) {
-              setActiveId(option.id)
-              option.scrollIntoView({ block: "nearest" })
+            if (!open) {
+              setOpen(true, e.key)
+              return
             }
+            highlight(
+              e.key === "ArrowDown"
+                ? (items[current + 1] ?? items[0])
+                : items.at(current <= 0 ? -1 : current - 1)
+            )
           } else if (activeId && (e.key === "Home" || e.key === "End")) {
             e.preventDefault()
-            const option = options[e.key === "Home" ? 0 : options.length - 1]
-            if (option) {
-              setActiveId(option.id)
-              option.scrollIntoView({ block: "nearest" })
-            }
+            highlight(items.at(e.key === "Home" ? 0 : -1))
           }
         }}
         className="h-full min-w-0 flex-1 bg-transparent text-body-large text-on-surface caret-primary outline-none placeholder:text-on-surface-variant [&::-webkit-search-cancel-button]:hidden"
@@ -252,6 +288,7 @@ function SearchView({
 
   const results = (
     <div
+      ref={setList}
       id={listId}
       role="listbox"
       aria-label={`${ariaLabel} suggestions`}
@@ -417,7 +454,7 @@ function SearchResult({
     >
       <Ripple />
       {typeof icon === "string" ? (
-        <Icon name={icon} className="text-on-surface-variant" />
+        <Icon name={icon} fill="auto" className="text-on-surface-variant" />
       ) : (
         icon
       )}

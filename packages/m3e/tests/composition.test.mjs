@@ -1319,3 +1319,216 @@ void test("a neighbour interrupts numeric release and reduced motion clears it",
     ]
   )
 })
+
+function luminance(color) {
+  const [r, g, b] = color
+    .match(/\d+/g)
+    .map(Number)
+    .map((n) => n / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+void test("vertical tabs, navigation focus and toolbar keyboard and color roles", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("navigation")
+  assert.equal(
+    await page.getByRole("tablist").getAttribute("aria-orientation"),
+    "vertical"
+  )
+  await page.getByRole("tab", { name: "First" }).press("ArrowDown")
+  await page.locator("[role=tab]:focus").filter({ hasText: "Next" }).waitFor()
+  assert.equal(
+    await page
+      .getByRole("tab", { name: "Locked" })
+      .evaluate((el) => getComputedStyle(el).opacity),
+    "0.38"
+  )
+  await page.getByRole("button", { name: "Home" }).focus()
+  const outline = await page
+    .locator("[data-slot=nav-item] [data-slot=ripple]")
+    .evaluate((el) => {
+      const pill = el.parentElement
+      return [
+        pill.getBoundingClientRect().width,
+        getComputedStyle(pill).outlineWidth,
+      ]
+    })
+  assert.deepEqual(outline, [56, "3px"])
+  const docked = page.locator("[data-slot=docked-toolbar]")
+  await docked.getByText("Start").focus()
+  for (const role of ["checkbox", "button"]) {
+    await page.keyboard.press("ArrowRight")
+    const stop = docked.locator('[tabindex="0"]')
+    await stop.and(page.locator(":focus")).and(page.getByRole(role)).waitFor()
+    assert.equal(await stop.count(), 1)
+  }
+  assert.equal(await page.locator("button:focus").innerText(), "Save")
+  await page.getByRole("radio", { name: "A" }).press("ArrowRight")
+  await page
+    .getByRole("radio", { name: "B" })
+    .and(page.locator(":focus"))
+    .waitFor()
+  const buttons = page.locator("[role=toolbar] [data-variant=filled]")
+  assert.equal(await buttons.count(), 3)
+  for (const button of await buttons.all()) {
+    const [bg, , fg] = await button.evaluate(controlPaint)
+    assert.match(bg, /^rgb\(/)
+    const [low, high] = [luminance(bg), luminance(fg)].toSorted((a, b) => a - b)
+    const ratio = (high + 0.05) / (low + 0.05)
+    assert.ok(ratio > 4.5, String(ratio))
+  }
+})
+
+void test("sidebar concealment, responsive overrides and search re-entry", async (t) => {
+  const { page, render } = await smallViewport(t)
+  await render("sidebar")
+  const panel = page.locator("#panel")
+  await panel.getByRole("button", { name: "Inbox" }).waitFor()
+  await panel.locator("[data-sidebar=trigger]").press("Enter")
+  await panel.locator("[data-slot=sidebar-inner][inert]").waitFor()
+  await page.locator("#available:focus").waitFor()
+  const rail = panel.locator("[data-sidebar=rail]")
+  assert.ok(await rail.evaluate((el) => !el.closest("[inert]")))
+  await rail.click({ position: { x: 13, y: 40 } })
+  await panel.getByRole("button", { name: "Inbox" }).waitFor()
+  await render("sidebar", "icon")
+  await page
+    .locator("[data-collapsible=icon]")
+    .getByRole("button", { name: "Inbox" })
+    .waitFor()
+  await render("sidebar", "mobile")
+  await page.locator("#available").click()
+  await page
+    .locator("#panel.example[data-mobile][aria-label=Destinations]")
+    .waitFor()
+  await render("search")
+  const input = page.getByRole("combobox")
+  const active = () => input.getAttribute("aria-activedescendant")
+  await input.click()
+  await input.press("Escape")
+  await page.getByRole("listbox").waitFor({ state: "detached" })
+  await input.click()
+  await page.getByRole("listbox").waitFor()
+  await input.press("Escape")
+  await input.press("a")
+  await page.getByRole("listbox").waitFor()
+  await input.press("Escape")
+  await input.press("ArrowDown")
+  assert.equal(await active(), "first")
+  await render("search", "filtered")
+  await page.locator("input:not([aria-activedescendant])").waitFor()
+  await input.press("ArrowDown")
+  assert.equal(await active(), "next")
+  await page.getByText("Outside").click()
+  await input.click()
+  assert.equal(await active(), null)
+  await input.press("ArrowDown")
+  await render("search", "full")
+  await page.locator('[data-variant="fullscreen"] #next').waitFor()
+  assert.equal(await active(), "next")
+  await render("search", "full-hidden")
+  await input.and(page.locator(":not([aria-activedescendant])")).waitFor()
+  await input.press("ArrowDown")
+  assert.equal(await active(), null)
+})
+
+void test("select and tooltip descriptions, independent chip actions and toggle names", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("labels")
+  await page
+    .getByRole("combobox", {
+      name: "Fruit",
+      description: "Pick one",
+      exact: true,
+    })
+    .waitFor()
+  await page
+    .getByRole("combobox", {
+      name: "Custom",
+      description: "Extra Details Pick two",
+      exact: true,
+    })
+    .waitFor()
+  const info = page.getByRole("button", { name: "Info" })
+  const more = page.getByRole("button", { name: "More" })
+  await info.hover()
+  const popup = page.getByRole("tooltip").and(page.locator("[data-attached]"))
+  const id = await popup.getAttribute("id")
+  assert.ok(id)
+  assert.equal(await info.getAttribute("aria-describedby"), "extra hint " + id)
+  assert.equal(await more.getAttribute("aria-describedby"), null)
+  await render("labels", "renamed")
+  await info
+    .and(page.locator('[aria-describedby="extra hint renamed"]'))
+    .waitFor()
+  await render("labels", "hidden")
+  await info.and(page.locator('[aria-describedby="extra hint"]')).waitFor()
+  await render("labels", "visible")
+  await more.hover()
+  await more.and(page.locator('[aria-describedby="visible"]')).waitFor()
+  assert.equal(await info.getAttribute("aria-describedby"), "extra hint")
+  const chip = page.locator("[data-slot=input-chip]")
+  assert.ok((await chip.boundingBox()).width >= 88)
+  await chip.getByRole("button", { name: "Remove" }).click()
+  assert.equal(await page.title(), "remove")
+  await chip.getByRole("button", { name: "A" }).click()
+  assert.equal(await page.title(), "removeedit")
+  await page.getByRole("button", { name: "Star" }).click()
+  await page.getByRole("button", { name: "Star", pressed: true }).waitFor()
+})
+
+function rowShape(el) {
+  const s = getComputedStyle(el)
+  for (const a of el.getAnimations()) a.finish()
+  return [s.borderTopLeftRadius, s.outlineOffset]
+}
+
+void test("segmented items distinguish focus, press, selection and disabled hover", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("items")
+  const [selected, leading] = await roleColors(
+    page,
+    "on-secondary-container",
+    "on-surface-variant"
+  )
+  for (const label of ["Title", "Description"])
+    assert.equal(
+      await page.getByText(label).evaluate((el) => getComputedStyle(el).color),
+      selected
+    )
+  assert.equal(
+    await page.getByText("Icon").evaluate((el) => getComputedStyle(el).color),
+    leading
+  )
+  const row = page.getByRole("button", { name: "Edit" })
+  await row.locator(":scope > [data-slot=ripple]").waitFor()
+  await page.keyboard.press("Tab")
+  assert.deepEqual(await row.evaluate(rowShape), ["16px", "-3px"])
+  await row.blur()
+  await row.hover()
+  assert.equal((await row.evaluate(rowShape))[0], "12px")
+  await page.mouse.down()
+  await page.locator("[data-slot=item][data-press]").waitFor()
+  assert.equal((await row.evaluate(rowShape))[0], "16px")
+  await page.mouse.up()
+  const disabled = page.getByText("Disabled")
+  await disabled.hover()
+  assert.equal((await disabled.evaluate(rowShape))[0], "4px")
+  assert.equal(
+    await disabled.evaluate((el) => getComputedStyle(el).opacity),
+    "0.38"
+  )
+  assert.equal((await disabled.evaluate(controlPaint)).at(-1), "0")
+  await page
+    .getByRole("button", { name: "Own" })
+    .locator("[data-slot=ripple]")
+    .waitFor()
+  const draft = page.getByRole("textbox")
+  await draft.fill("keep")
+  await render("items", "interactive")
+  await page
+    .locator("[data-slot=item]:has(input) > [data-slot=ripple]")
+    .waitFor()
+  assert.equal(await draft.inputValue(), "keep")
+})

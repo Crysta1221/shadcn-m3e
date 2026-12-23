@@ -147,6 +147,10 @@ function InputChip({
   person,
   selected,
   onRemove,
+  onClick,
+  "aria-label": ariaLabel,
+  "aria-labelledby": labelledBy,
+  "aria-describedby": describedBy,
   removeLabel = "Remove",
   ...props
 }: React.ComponentProps<"span"> &
@@ -156,13 +160,27 @@ function InputChip({
     onRemove?: () => void
     removeLabel?: string
   }) {
+  const content = (
+    <>
+      {leading(icon, size)}
+      {children}
+    </>
+  )
+  const label = {
+    "aria-label": ariaLabel,
+    "aria-labelledby": labelledBy,
+    "aria-describedby": describedBy,
+  }
   return (
     <span
       data-slot="input-chip"
+      {...(!onClick && label)}
       data-selected={selected || undefined}
       className={cn(
         chipVariants({ variant, size }),
         "cursor-default gap-1 rounded-md motion-spring-shape before:hidden [&_[data-slot=chip-leading]]:text-current",
+        onClick && "gap-0 px-0!",
+        onClick && onRemove && "min-w-[88px]",
         (person || selected) && "rounded-(--chip-radius)",
         selected &&
           "border-transparent bg-secondary-container text-on-secondary-container [&_[data-slot=chip-leading]]:text-on-secondary-container",
@@ -170,8 +188,23 @@ function InputChip({
       )}
       {...props}
     >
-      {leading(icon, size)}
-      {children}
+      {onClick ? (
+        <button
+          type="button"
+          {...label}
+          onClick={onClick}
+          className={cn(
+            "state-layer m3-touch-target inline-flex h-full min-w-11 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[inherit] px-4 focus-ring after:w-full",
+            icon && "pl-2",
+            onRemove && "rounded-r-none pr-1"
+          )}
+        >
+          <Ripple />
+          {content}
+        </button>
+      ) : (
+        content
+      )}
       {onRemove && (
         <button
           type="button"
@@ -184,7 +217,12 @@ function InputChip({
               if (!event.repeat) onRemove()
             }
           }}
-          className="state-layer m3-touch-target relative -mr-0.5 inline-grid size-6 cursor-pointer place-items-center rounded-full focus-ring after:left-[calc(50%-6px)]"
+          className={cn(
+            "state-layer m3-touch-target relative inline-grid cursor-pointer place-items-center focus-ring",
+            onClick
+              ? "h-full w-11 rounded-[inherit] rounded-l-none after:w-full"
+              : "-mr-0.5 size-6 rounded-full after:left-[calc(50%-6px)]"
+          )}
         >
           <Ripple />
           <Icon name="close" size={iconSizeOf(size)} />
