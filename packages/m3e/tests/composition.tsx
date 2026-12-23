@@ -111,6 +111,17 @@ const cases = (value: string) => ({
     </div>
   ),
   date: <DatePicker disabled={value === "disabled"} />,
+  fieldset: (
+    <DockedToolbar>
+      <fieldset disabled>
+        <legend>
+          <button>Enable</button>
+        </legend>
+        <button>Locked</button>
+      </fieldset>
+      <button>Other</button>
+    </DockedToolbar>
+  ),
   toolbar: (
     <Tabs defaultValue="first">
       <TabsList>

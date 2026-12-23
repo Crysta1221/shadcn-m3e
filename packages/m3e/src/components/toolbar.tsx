@@ -30,13 +30,13 @@ const toolbarItems = (element: HTMLDivElement) =>
 // observer. Keep a tab stop ready for when the panel becomes interactive.
 function available(item: HTMLElement) {
   if (item.matches('a:not([href]),input[type="hidden"]')) return false
-  const blocked = item.closest(
-    '[disabled],[aria-disabled="true"],[inert],[hidden]'
-  )
-  return (
-    !blocked ||
-    blocked.closest('[role="toolbar"]') !== item.closest('[role="toolbar"]')
-  )
+  const toolbar = item.closest('[role="toolbar"]')
+  const blocked = item.closest('[aria-disabled="true"],[inert],[hidden]')
+  if (blocked && toolbar?.contains(blocked)) return false
+
+  // The browser resolves fieldset inheritance, including the legend exception.
+  if (!item.matches(":disabled")) return true
+  return !toolbar?.contains(item.closest("[disabled]"))
 }
 
 function ToolbarSurface({

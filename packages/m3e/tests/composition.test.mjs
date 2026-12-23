@@ -110,6 +110,23 @@ void test("a retained panel keeps one toolbar tab stop through visibility and di
   assert.deepEqual(await indices(), [-1, 0])
 })
 
+void test("toolbar arrow keys respect the first legend of a disabled fieldset", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("fieldset")
+  const other = page.getByRole("button", { name: "Other" })
+  await other.focus()
+  await page.keyboard.press("ArrowLeft")
+  assert.equal(
+    await page.evaluate(() => document.activeElement.textContent),
+    "Enable"
+  )
+  await page.keyboard.press("ArrowRight")
+  assert.equal(
+    await other.evaluate((el) => el === document.activeElement),
+    true
+  )
+})
+
 void test("short radio labels do not give clicks to their neighbour", async (t) => {
   const { page, render } = await fixture(t)
   await render("radio")
@@ -152,14 +169,19 @@ for (const kind of ["sheet", "drawer"]) {
         : '[data-slot="drawer-popup"]'
     )
     await panel.waitFor()
-    for (const [width, expected] of [
-      [360, 360],
-      [700, 588],
-      [900, 640],
+    for (const [width, expected, display] of [
+      [360, 360, "block"],
+      [700, 588, "block"],
+      [700, 588, "flex"],
+      [700, 588, "grid"],
+      [900, 640, "flex"],
     ]) {
-      await page.locator("#host").evaluate((el, w) => {
-        el.style.width = w + "px"
-      }, width)
+      await page.locator("#host").evaluate(
+        (el, style) => {
+          Object.assign(el.style, style)
+        },
+        { width: width + "px", display }
+      )
       assert.deepEqual(
         await panel.evaluate((el) => [el.offsetWidth, el.offsetLeft]),
         [expected, (width - expected) / 2]

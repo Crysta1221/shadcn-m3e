@@ -51,7 +51,13 @@ function SheetContent({
 }) {
   return (
     <SheetPortal
-      className={side === "bottom" ? "@container/m3-sheet" : undefined}
+      // Measure the popup's containing block. A portal in the normal flex
+      // flow can shrink to zero because all its children are fixed.
+      className={
+        side === "bottom"
+          ? "@container/m3-sheet fixed inset-x-0 top-0 z-50"
+          : undefined
+      }
     >
       <SheetOverlay />
       <SheetPrimitive.Popup
