@@ -49,7 +49,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-48 motion-menu overflow-x-hidden overflow-y-auto rounded-lg bg-surface-container-low p-1 text-on-surface shadow-elevation-2 outline-none",
+            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-48 m3-menu-surface overflow-x-hidden overflow-y-auto p-1 outline-none",
             className
           )}
           {...props}
@@ -99,7 +99,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex min-h-(--m3-menu-item-height) cursor-default items-center gap-3 rounded-xs px-4 py-2 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 data-[variant=destructive]:*:[svg]:text-error",
+        "group/dropdown-menu-item m3-menu-item data-inset:pl-11 data-[variant=destructive]:text-error [&_svg:not([class*='size-'])]:size-5 data-[variant=destructive]:*:[svg]:text-error",
         className
       )}
       {...props}
@@ -127,7 +127,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-(--m3-menu-item-height) cursor-default items-center gap-3 rounded-xs px-4 py-2 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-popup-open:bg-on-surface/10 data-open:bg-on-surface/10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+        "m3-menu-item data-inset:pl-11 data-open:before:opacity-(--md-sys-state-pressed-opacity) [&_svg:not([class*='size-'])]:size-5",
         className
       )}
       {...props}
@@ -150,10 +150,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(
-        "w-auto min-w-36 motion-menu rounded-lg bg-surface-container-low p-1 text-on-surface shadow-elevation-2",
-        className
-      )}
+      className={cn("w-auto min-w-36", className)}
       align={align}
       alignOffset={alignOffset}
       side={side}
@@ -177,7 +174,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-(--m3-menu-item-height) cursor-default items-center gap-3 rounded-xs py-2 pr-10 pl-4 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+        "m3-menu-item pr-10 data-inset:pl-11 [&_svg:not([class*='size-'])]:size-5",
         className
       )}
       checked={checked}
@@ -219,7 +216,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-(--m3-menu-item-height) cursor-default items-center gap-3 rounded-xs py-2 pr-10 pl-4 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+        "m3-menu-item pr-10 data-inset:pl-11 [&_svg:not([class*='size-'])]:size-5",
         className
       )}
       {...props}

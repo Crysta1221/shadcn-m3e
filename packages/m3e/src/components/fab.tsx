@@ -12,7 +12,7 @@ import { cn } from "@/lib/m3e/cn"
  * Elevation 3 (lowered: 1), hover +1 level.
  */
 const fabVariants = cva(
-  "group/fab state-layer relative inline-flex shrink-0 cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap shadow-elevation-3 focus-ring transition-shape outline-none select-none hover:shadow-elevation-4 disabled:pointer-events-none disabled:bg-on-surface/10 disabled:text-on-surface/38 disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>*:not([data-slot=ripple])]:relative",
+  "group/fab state-layer relative inline-flex shrink-0 cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap shadow-elevation-3 focus-ring transition-shape outline-none select-none hover:shadow-elevation-4 m3-disabled:pointer-events-none m3-disabled:cursor-default m3-disabled:bg-on-surface/10 m3-disabled:text-on-surface/38 m3-disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>*:not([data-slot=ripple])]:relative",
   {
     variants: {
       color: {
@@ -27,7 +27,7 @@ const fabVariants = cva(
         surface: "bg-surface-container-high text-primary",
       },
       size: {
-        sm: "size-10 rounded-md [--icon-size:24px] [&_svg:not([class*='size-'])]:size-6",
+        sm: "m3-touch-target m-1 size-10 overflow-visible rounded-md [--icon-size:24px] [&_svg:not([class*='size-'])]:size-6",
         default:
           "size-14 rounded-lg [--icon-size:24px] [&_svg:not([class*='size-'])]:size-6",
         md: "size-20 rounded-xl [--icon-size:28px] [&_svg:not([class*='size-'])]:size-7",

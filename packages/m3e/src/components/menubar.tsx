@@ -69,7 +69,6 @@ function MenubarTrigger({
 }
 
 function MenubarContent({
-  className,
   align = "start",
   alignOffset = -4,
   sideOffset = 8,
@@ -81,10 +80,6 @@ function MenubarContent({
       align={align}
       alignOffset={alignOffset}
       sideOffset={sideOffset}
-      className={cn(
-        "min-w-48 motion-menu rounded-lg bg-surface-container-low p-1 text-on-surface shadow-elevation-2",
-        className
-      )}
       {...props}
     />
   )
@@ -92,19 +87,12 @@ function MenubarContent({
 
 function MenubarItem({
   className,
-  inset,
-  variant = "default",
   ...props
 }: React.ComponentProps<typeof DropdownMenuItem>) {
   return (
     <DropdownMenuItem
       data-slot="menubar-item"
-      data-inset={inset}
-      data-variant={variant}
-      className={cn(
-        "group/menubar-item relative min-h-(--m3-menu-item-height) gap-3 rounded-xs px-4 py-2 text-body-large transition-shape first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-disabled:opacity-38 [&_svg:not([class*='size-'])]:size-5 data-[variant=destructive]:*:[svg]:text-error!",
-        className
-      )}
+      className={cn("group/menubar-item", className)}
       {...props}
     />
   )
@@ -123,10 +111,7 @@ function MenubarCheckboxItem({
     <MenuPrimitive.CheckboxItem
       data-slot="menubar-checkbox-item"
       data-inset={inset}
-      className={cn(
-        "relative flex min-h-(--m3-menu-item-height) cursor-default items-center gap-3 rounded-xs py-2 pr-4 pl-11 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        className
-      )}
+      className={cn("m3-menu-item pl-11", className)}
       checked={checked}
       {...props}
     >
@@ -160,7 +145,7 @@ function MenubarRadioItem({
       data-slot="menubar-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-(--m3-menu-item-height) cursor-default items-center gap-3 rounded-xs py-2 pr-4 pl-11 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+        "m3-menu-item pl-11 [&_svg:not([class*='size-'])]:size-5",
         className
       )}
       {...props}
@@ -177,52 +162,21 @@ function MenubarRadioItem({
 }
 
 function MenubarLabel({
-  className,
-  inset,
   ...props
-}: React.ComponentProps<typeof DropdownMenuLabel> & {
-  inset?: boolean
-}) {
-  return (
-    <DropdownMenuLabel
-      data-slot="menubar-label"
-      data-inset={inset}
-      className={cn(
-        "px-4 pt-3 pb-1.5 text-label-large text-on-surface-variant data-inset:pl-11",
-        className
-      )}
-      {...props}
-    />
-  )
+}: React.ComponentProps<typeof DropdownMenuLabel>) {
+  return <DropdownMenuLabel data-slot="menubar-label" {...props} />
 }
 
 function MenubarSeparator({
-  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuSeparator>) {
-  return (
-    <DropdownMenuSeparator
-      data-slot="menubar-separator"
-      className={cn("-mx-1 my-1 h-0.5 bg-surface", className)}
-      {...props}
-    />
-  )
+  return <DropdownMenuSeparator data-slot="menubar-separator" {...props} />
 }
 
 function MenubarShortcut({
-  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuShortcut>) {
-  return (
-    <DropdownMenuShortcut
-      data-slot="menubar-shortcut"
-      className={cn(
-        "ml-auto text-label-medium tracking-wider text-on-surface-variant",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <DropdownMenuShortcut data-slot="menubar-shortcut" {...props} />
 }
 
 function MenubarSub({
@@ -232,23 +186,9 @@ function MenubarSub({
 }
 
 function MenubarSubTrigger({
-  className,
-  inset,
   ...props
-}: React.ComponentProps<typeof DropdownMenuSubTrigger> & {
-  inset?: boolean
-}) {
-  return (
-    <DropdownMenuSubTrigger
-      data-slot="menubar-sub-trigger"
-      data-inset={inset}
-      className={cn(
-        "relative min-h-(--m3-menu-item-height) gap-3 rounded-xs px-4 py-2 text-body-large transition-shape first:rounded-t-md last:rounded-b-md focus:bg-on-surface/10 data-inset:pl-11 data-open:bg-on-surface/10 [&_svg:not([class*='size-'])]:size-5",
-        className
-      )}
-      {...props}
-    />
-  )
+}: React.ComponentProps<typeof DropdownMenuSubTrigger>) {
+  return <DropdownMenuSubTrigger data-slot="menubar-sub-trigger" {...props} />
 }
 
 function MenubarSubContent({
@@ -258,10 +198,7 @@ function MenubarSubContent({
   return (
     <DropdownMenuSubContent
       data-slot="menubar-sub-content"
-      className={cn(
-        "min-w-32 motion-menu rounded-lg bg-surface-container-low p-1 text-on-surface shadow-elevation-2",
-        className
-      )}
+      className={cn("min-w-32", className)}
       {...props}
     />
   )

@@ -17,7 +17,37 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
 } from "@/components/m3e/dropdown-menu"
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuCheckboxItem,
+  ContextMenuSub,
+  ContextMenuSubTrigger,
+} from "@/components/m3e/context-menu"
+import {
+  Menubar,
+  MenubarMenu,
+  MenubarTrigger,
+  MenubarContent,
+  MenubarCheckboxItem,
+  MenubarSub,
+  MenubarSubTrigger,
+} from "@/components/m3e/menubar"
+import {
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from "@/components/m3e/select"
+import { Fab } from "@/components/m3e/fab"
+import { Checkbox } from "@/components/m3e/checkbox"
+import { Switch } from "@/components/m3e/switch"
 import { ButtonGroup } from "@/components/m3e/button-group"
 import { Button } from "@/components/m3e/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/m3e/toggle-group"
@@ -27,7 +57,13 @@ import { Activity, StrictMode, useLayoutEffect, useState, useRef } from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
 import { Field } from "@base-ui/react/field"
 import { Calendar } from "@/components/m3e/calendar"
-import { Combobox, ComboboxInput } from "@/components/m3e/combobox"
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+} from "@/components/m3e/combobox"
 import {
   ColorModeProvider,
   useColorMode,
@@ -550,6 +586,88 @@ const cases = (value: string) => ({
         <ToggleGroupItem value="b">B</ToggleGroupItem>
       </ToggleGroup>
     </>
+  ),
+  controls: (
+    <div
+      style={{ display: "flex", alignItems: "center", gap: 40, padding: 32 }}
+    >
+      <Button disabled focusableWhenDisabled variant="elevated">
+        Save
+      </Button>
+      <Fab aria-disabled="true">Add</Fab>
+      <Fab size="sm">Edit</Fab>
+      <Checkbox disabled />
+      <Checkbox disabled indeterminate />
+      <Checkbox aria-invalid indeterminate />
+      <Checkbox data-disabled="false" />
+      <RadioGroup className="w-fit">
+        <RadioGroupItem disabled value="a" />
+        <RadioGroupItem value="b" data-disabled="false" />
+      </RadioGroup>
+      <Switch disabled />
+      <Switch disabled defaultChecked />
+    </div>
+  ),
+  dropdown: (
+    <DropdownMenu defaultOpen>
+      <DropdownMenuTrigger>View</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuCheckboxItem defaultChecked>Grid</DropdownMenuCheckboxItem>
+        <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger disabled>More</DropdownMenuSubTrigger>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
+  context: (
+    <ContextMenu>
+      <ContextMenuTrigger>View</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuCheckboxItem defaultChecked>Grid</ContextMenuCheckboxItem>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger disabled>More</ContextMenuSubTrigger>
+        </ContextMenuSub>
+      </ContextMenuContent>
+    </ContextMenu>
+  ),
+  menubar: (
+    <Menubar>
+      <MenubarMenu defaultOpen>
+        <MenubarTrigger>View</MenubarTrigger>
+        <MenubarContent>
+          <MenubarCheckboxItem defaultChecked>Grid</MenubarCheckboxItem>
+          <MenubarSub>
+            <MenubarSubTrigger disabled>More</MenubarSubTrigger>
+          </MenubarSub>
+        </MenubarContent>
+      </MenubarMenu>
+    </Menubar>
+  ),
+  select: (
+    <Select defaultOpen defaultValue="grid">
+      <SelectTrigger>View</SelectTrigger>
+      <SelectContent>
+        <SelectItem value="grid">Grid</SelectItem>
+        <SelectGroup>
+          <SelectItem value="list">List</SelectItem>
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  ),
+  combo: (
+    <Combobox defaultValue="Grid" items={["List", "Grid"]}>
+      <ComboboxInput aria-label="View" />
+      <ComboboxContent>
+        <ComboboxList>
+          {(item) => (
+            <ComboboxItem key={item} value={item}>
+              {item}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   ),
   menu: (
     <DropdownMenu defaultOpen>

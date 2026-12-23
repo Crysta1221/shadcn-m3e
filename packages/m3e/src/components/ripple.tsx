@@ -34,7 +34,7 @@ function isDisabled(el: HTMLElement) {
   return (
     el.matches(":disabled") ||
     el.getAttribute("aria-disabled") === "true" ||
-    el.hasAttribute("data-disabled")
+    el.matches('[data-disabled]:not([data-disabled="false"])')
   )
 }
 

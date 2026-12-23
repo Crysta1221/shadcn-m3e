@@ -716,6 +716,266 @@ for (const kind of ["sheet", "drawer"]) {
   })
 }
 
+// Resolve roles through Chrome so comparisons use the same color serialization.
+async function roleColors(page, ...roles) {
+  return page.evaluate((names) => {
+    const probe = document.body.appendChild(document.createElement("span"))
+    const colors = names.map((name) => {
+      const [role, opacity] = name.split("/")
+      const color = "var(--md-sys-color-" + role + ")"
+      probe.style.color = opacity
+        ? "color-mix(in oklab, " + color + " " + opacity + "%, transparent)"
+        : color
+      return getComputedStyle(probe).color
+    })
+    probe.remove()
+    return colors
+  }, roles)
+}
+
+function controlPaint(el) {
+  const s = getComputedStyle(el)
+  const thumb = el.querySelector("[data-slot=switch-thumb]")
+  return [
+    s.backgroundColor,
+    s.borderColor,
+    s.color,
+    thumb && getComputedStyle(thumb).backgroundColor,
+    getComputedStyle(thumb ?? el, "::before").opacity,
+  ]
+}
+
+const circularPress = (el) => [
+  el.hasAttribute("data-press"),
+  getComputedStyle(el, "::before").opacity,
+]
+
+void test("disabled controls retain their roles and circular presses release on blur", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("controls")
+  await page.addStyleTag({
+    content: "*, *::before { transition: none !important }",
+  })
+  const [fill, ink, surface, error, onError] = await roleColors(
+    page,
+    "on-surface/10",
+    "on-surface/38",
+    "surface",
+    "error",
+    "on-error"
+  )
+  const buttons = page.locator("button[aria-disabled=true]")
+  await buttons.first().waitFor()
+  assert.equal(await buttons.count(), 2)
+  // Real hit testing skips these controls. Force hover to exercise the cascade too.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("DOM.enable")
+  await cdp.send("CSS.enable")
+  const { root } = await cdp.send("DOM.getDocument")
+  const { nodeId } = await cdp.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: "button[data-variant=elevated][aria-disabled=true]",
+  })
+  await cdp.send("CSS.forcePseudoState", {
+    nodeId,
+    forcedPseudoClasses: ["hover"],
+  })
+  assert.ok(await buttons.first().evaluate((el) => el.matches(":hover")))
+  for (const button of await buttons.all()) {
+    await button.hover({ force: true })
+    const state = await button.evaluate((el) => {
+      const s = getComputedStyle(el)
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return [
+        s.backgroundColor,
+        s.color,
+        s.cursor,
+        s.pointerEvents,
+        /[1-9]\d*px/.test(s.boxShadow),
+        getComputedStyle(el, "::before").opacity,
+        el.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+      ]
+    })
+    assert.deepEqual(state, [fill, ink, "default", "none", false, "0", false])
+  }
+  await cdp.detach()
+  const fab = page.getByRole("button", { name: "Edit" })
+  assert.deepEqual(
+    await fab.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      const hit = (dx, dy) => document.elementFromPoint(x + dx, y + dy) === el
+      return [width, height, hit(-4, 20), hit(43, 20), hit(20, -4), hit(20, 43)]
+    }),
+    [40, 40, true, true, true, true]
+  )
+  const disabled = page.locator(
+    "#root [aria-disabled=true]:is([role=checkbox],[role=radio],[role=switch])"
+  )
+  assert.equal(await disabled.count(), 5)
+  for (const control of await disabled.all()) {
+    const before = await control.evaluate(controlPaint)
+    await control.hover()
+    assert.deepEqual(await control.evaluate(controlPaint), before)
+    assert.equal(before.at(-1), "0")
+  }
+  const mixed = page.locator("[data-slot=checkbox][data-indeterminate]")
+  assert.deepEqual((await mixed.first().evaluate(controlPaint)).slice(0, 3), [
+    ink,
+    "rgba(0, 0, 0, 0)",
+    surface,
+  ])
+  assert.deepEqual((await mixed.last().evaluate(controlPaint)).slice(0, 3), [
+    error,
+    error,
+    onError,
+  ])
+  for (const control of [
+    page.getByRole("checkbox").last(),
+    page.getByRole("radio").last(),
+  ]) {
+    assert.equal(await control.getAttribute("data-disabled"), "false")
+    await control.hover()
+    await page.mouse.down()
+    await page.mouse.move(0, 0)
+    assert.deepEqual(await control.evaluate(circularPress), [true, "0.1"])
+    await control.blur()
+    assert.deepEqual(await control.evaluate(circularPress), [false, "0"])
+    await page.mouse.up()
+  }
+})
+
+void test("menu families layer highlights over selection and share density and corner motion", async (t) => {
+  const { page, render } = await fixture(t)
+  const [container, ink, secondary, error] = await roleColors(
+    page,
+    "tertiary-container",
+    "on-tertiary-container",
+    "secondary",
+    "error"
+  )
+  for (const name of ["dropdown", "context", "menubar", "select", "combo"]) {
+    await render(name)
+    if (name === "context")
+      await page
+        .locator("[data-slot=context-menu-trigger]")
+        .click({ button: "right" })
+    if (name === "combo") {
+      await page.locator("input[role=combobox]").press("ArrowDown")
+      const active = page.locator("[role=option][data-highlighted]")
+      assert.equal(
+        await active.evaluate((el) => getComputedStyle(el).outlineOffset),
+        "-3px"
+      )
+    }
+    const item = page
+      .locator("[role=menuitemcheckbox], [role=option]")
+      .filter({ hasText: "Grid" })
+    await item.hover()
+    const state = await item.evaluate((el) => {
+      const s = getComputedStyle(el)
+      const height = el.offsetHeight
+      for (const animation of el.getAnimations({ subtree: true }))
+        animation.finish()
+      const fast = document.createElement("span").style
+      fast.transitionTimingFunction = s.getPropertyValue(
+        "--md-sys-motion-spring-fast-spatial"
+      )
+      el.parentElement.style.setProperty("--m3-menu-item-height", "44px")
+      const overlay = getComputedStyle(el, "::before")
+      return {
+        active: el.matches(":focus, [data-highlighted]"),
+        overlay: [overlay.backgroundColor, overlay.opacity],
+        colors: [s.backgroundColor, s.color],
+        heights: [height, el.offsetHeight],
+        property: s.transitionProperty.split(",")[0],
+        duration: s.transitionDuration.split(",")[0],
+        fastSpatial: s.transitionTimingFunction.startsWith(
+          fast.transitionTimingFunction
+        ),
+      }
+    })
+    assert.deepEqual(
+      state,
+      {
+        active: true,
+        overlay: [ink, "0.1"],
+        colors: [container, ink],
+        heights: [48, 44],
+        property: "border-radius",
+        duration: "0.35s",
+        fastSpatial: true,
+      },
+      name
+    )
+    if (name === "combo") {
+      const input = page.getByRole("combobox")
+      const list = page.getByRole("option", { name: "List" })
+      await list.hover()
+      assert.equal(
+        await list.evaluate((el) => getComputedStyle(el).outlineStyle),
+        "none"
+      )
+      await page.keyboard.press("ArrowDown")
+      assert.equal(
+        await input.getAttribute("aria-activedescendant"),
+        await item.getAttribute("id")
+      )
+      assert.ok(await input.evaluate((el) => el === document.activeElement))
+    } else {
+      await page.keyboard.press("Home")
+    }
+    assert.deepEqual(
+      await item.evaluate((el) => {
+        for (const animation of el.getAnimations()) animation.finish()
+        const s = getComputedStyle(el)
+        return [s.outlineStyle, s.outlineWidth, s.outlineOffset, s.outlineColor]
+      }),
+      ["solid", "3px", "-3px", secondary],
+      name
+    )
+    if (name === "select") {
+      const insets = await page.getByRole("listbox").evaluate((list) => {
+        const bounds = list.getBoundingClientRect()
+        const [first, grouped] = Array.from(
+          list.querySelectorAll("[role=option]"),
+          (el) => el.getBoundingClientRect()
+        )
+        return [
+          first.left - bounds.left,
+          bounds.right - first.right,
+          first.top - bounds.top,
+          grouped.left - bounds.left,
+          bounds.right - grouped.right,
+          bounds.bottom - grouped.bottom,
+        ]
+      })
+      assert.deepEqual(insets, [4, 4, 4, 4, 4, 4])
+    }
+    if (name === "dropdown") {
+      const destructive = page.getByText("Delete")
+      await destructive.hover()
+      assert.deepEqual(
+        await destructive.evaluate((el) => {
+          for (const animation of el.getAnimations({ subtree: true }))
+            animation.finish()
+          const overlay = getComputedStyle(el, "::before")
+          return [overlay.backgroundColor, overlay.opacity]
+        }),
+        [error, "0.1"]
+      )
+    }
+    if (name !== "select" && name !== "combo") {
+      assert.equal(
+        await page
+          .getByText("More")
+          .evaluate((el) => getComputedStyle(el).opacity),
+        "0.38",
+        name
+      )
+    }
+  }
+})
+
 void test("menu density can change independently of general target size", async (t) => {
   const { page, render } = await fixture(t)
   await page.evaluate(() =>

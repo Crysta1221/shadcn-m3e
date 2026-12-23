@@ -40,7 +40,7 @@ function Switch({
         "data-[size=default]:h-8 data-[size=default]:w-13 data-[size=sm]:h-6 data-[size=sm]:w-10",
         "data-checked:border-primary data-checked:bg-primary",
         "aria-invalid:border-error",
-        "data-disabled:cursor-not-allowed data-disabled:border-on-surface/12 data-disabled:bg-on-surface/12 data-disabled:data-unchecked:border-on-surface/12 data-disabled:data-unchecked:bg-surface-container-highest/12",
+        "m3-disabled:cursor-not-allowed m3-disabled:border-on-surface/12 m3-disabled:bg-on-surface/12 m3-disabled:data-[unchecked]:bg-surface-container-highest/12",
         className
       )}
       {...props}
@@ -59,7 +59,7 @@ function Switch({
           "group-data-[size=sm]/switch:data-unchecked:has-data-[slot=switch-unchecked-icon]:not-group-data-press/switch:size-4 group-data-[size=sm]/switch:data-unchecked:has-data-[slot=switch-unchecked-icon]:not-group-data-press/switch:translate-x-0.5",
           "group-hover/switch:bg-on-surface-variant group-focus-visible/switch:bg-on-surface-variant group-data-press/switch:bg-on-surface-variant data-checked:bg-on-primary data-checked:state-layer-primary group-hover/switch:data-checked:bg-primary-container group-focus-visible/switch:data-checked:bg-primary-container group-data-press/switch:data-checked:bg-primary-container",
           "group-hover/switch:before:opacity-(--md-sys-state-hover-opacity) group-focus-visible/switch:before:opacity-(--md-sys-state-focus-opacity) group-data-press/switch:before:opacity-(--md-sys-state-pressed-opacity)",
-          "group-data-disabled/switch:bg-on-surface/38 group-data-disabled/switch:before:opacity-0! group-data-disabled/switch:data-checked:bg-surface",
+          "group-m3-disabled/switch:bg-on-surface/38 group-m3-disabled/switch:before:opacity-0! group-m3-disabled/switch:data-[checked]:bg-surface",
           "group-data-[size=sm]/switch:[--state-layer-size:32px]"
         )}
       >
@@ -67,7 +67,7 @@ function Switch({
           <span
             data-slot="switch-checked-icon"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center text-on-primary-container opacity-0 transition-opacity motion-effects-default group-data-checked/switch:opacity-100 group-data-disabled/switch:group-data-checked/switch:text-on-surface group-data-disabled/switch:group-data-checked/switch:opacity-38 [&_svg]:size-4 group-data-[size=sm]/switch:[&_svg]:size-3"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center text-on-primary-container opacity-0 transition-opacity motion-effects-default group-data-checked/switch:opacity-100 group-m3-disabled/switch:group-data-checked/switch:text-on-surface group-m3-disabled/switch:group-data-checked/switch:opacity-38 [&_svg]:size-4 group-data-[size=sm]/switch:[&_svg]:size-3"
           >
             {checkedIcon ?? <CheckIcon />}
           </span>
@@ -76,7 +76,7 @@ function Switch({
           <span
             data-slot="switch-unchecked-icon"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center text-surface-container-highest opacity-0 transition-opacity motion-effects-default group-data-unchecked/switch:opacity-100 group-data-disabled/switch:group-data-unchecked/switch:text-surface [&_svg]:size-4 group-data-[size=sm]/switch:[&_svg]:size-3"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center text-surface-container-highest opacity-0 transition-opacity motion-effects-default group-data-unchecked/switch:opacity-100 group-m3-disabled/switch:group-data-unchecked/switch:text-surface [&_svg]:size-4 group-data-[size=sm]/switch:[&_svg]:size-3"
           >
             {uncheckedIcon ?? <CloseIcon />}
           </span>
