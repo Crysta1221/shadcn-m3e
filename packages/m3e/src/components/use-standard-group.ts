@@ -9,7 +9,8 @@ const EXPANDED_RATIO = 0.15
  * when the pressed one sits in the middle), on the fast spatial spring
  * (`transition-shape`). Mirrors Compose's ButtonGroup and matraic/m3e.
  *
- * Children are locked to their measured width so the change can animate; the
+ * Lock widths only during a press and its return transition. At rest the
+ * browser handles label, font and layout changes without observers. The
  * pressed state is the `data-press` attribute set by <Ripple>.
  */
 export function useStandardGroup(
@@ -19,68 +20,79 @@ export function useStandardGroup(
   React.useEffect(() => {
     const group = ref.current
     if (!group || !enabled) return undefined
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+    const widths = new Map<
+      HTMLElement,
+      { base: number; width: string; shrink: string }
+    >()
 
-    const items = () =>
-      [...group.children].filter(
-        (el): el is HTMLElement => el instanceof HTMLElement
-      )
-    const widths = new Map<HTMLElement, number>()
-
-    const measure = () => {
-      if (items().some((el) => el.hasAttribute("data-press"))) return
-      for (const el of items()) {
-        el.style.width = ""
-        el.style.flexShrink = ""
+    const restore = () => {
+      for (const [el, { width, shrink }] of widths) {
+        el.style.width = width
+        el.style.flexShrink = shrink
       }
-      for (const el of items()) widths.set(el, el.getBoundingClientRect().width)
-      for (const el of items()) {
-        el.style.width = `${widths.get(el)}px`
-        el.style.flexShrink = "0"
-      }
+      widths.clear()
     }
 
+    let revision = 0
     const layout = () => {
-      const list = items()
-      const index = list.findIndex((el) => el.hasAttribute("data-press"))
-      list.forEach((el, i) => {
-        const w = widths.get(el)
-        if (w === undefined) return
-        let next = w
-        if (index >= 0) {
-          const pressedWidth = widths.get(list[index]) ?? 0
-          let shrink = pressedWidth * EXPANDED_RATIO
-          if (index > 0 && index < list.length - 1) shrink /= 2
-          if (i === index) next = w + pressedWidth * EXPANDED_RATIO
-          else if (Math.abs(i - index) === 1) next = w - shrink
+      const current = ++revision
+      const items = Array.from(group.children).filter(
+        (el): el is HTMLElement => el instanceof HTMLElement
+      )
+      if (reduced.matches || items.length < 2) return restore()
+      if (widths.size !== items.length || items.some((el) => !widths.has(el)))
+        restore()
+      const index = items.findIndex((el) => el.hasAttribute("data-press"))
+      if (!widths.size) {
+        if (index < 0) return
+        for (const el of items) {
+          widths.set(el, {
+            base: el.getBoundingClientRect().width,
+            width: el.style.width,
+            shrink: el.style.flexShrink,
+          })
         }
-        el.style.width = `${next}px`
+        for (const [el, { base }] of widths) {
+          el.style.width = `${base}px`
+          el.style.flexShrink = "0"
+        }
+        // Establish numeric starting widths before applying the spring.
+        group.getBoundingClientRect()
+      }
+
+      const extra = (widths.get(items[index])?.base ?? 0) * EXPANDED_RATIO
+      const share = index > 0 && index < items.length - 1 ? extra / 2 : extra
+      items.forEach((el, i) => {
+        const delta =
+          i === index ? extra : Math.abs(i - index) === 1 ? -share : 0
+        el.style.width = `${widths.get(el)!.base + delta}px`
+      })
+      if (index >= 0) return
+
+      const transitions = items
+        .flatMap((el) => el.getAnimations())
+        .filter(
+          (a) => a instanceof CSSTransition && a.transitionProperty === "width"
+        )
+      void Promise.allSettled(transitions.map((a) => a.finished)).then(() => {
+        if (revision === current) restore()
       })
     }
 
-    measure()
-    const resize = new ResizeObserver(() => measure())
-    resize.observe(group)
-    const mutations = new MutationObserver((records) => {
-      if (records.some((r) => r.type === "childList")) {
-        measure()
-        return
-      }
-      layout()
-    })
-    mutations.observe(group, {
+    const observer = new MutationObserver(layout)
+    observer.observe(group, {
       childList: true,
       subtree: true,
-      attributes: true,
       attributeFilter: ["data-press"],
     })
+    reduced.addEventListener("change", layout)
+    layout()
     return () => {
-      resize.disconnect()
-      mutations.disconnect()
-      for (const el of items()) {
-        el.style.width = ""
-        el.style.flexShrink = ""
-      }
+      revision++
+      observer.disconnect()
+      reduced.removeEventListener("change", layout)
+      restore()
     }
   }, [ref, enabled])
 }

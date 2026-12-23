@@ -12,7 +12,7 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
       data-slot="checkbox"
       className={cn(
         "peer group/checkbox state-layer-circle relative flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[2px] border-2 border-on-surface-variant text-on-primary transition-colors motion-effects-fast outline-none state-layer-on-surface data-indeterminate:motion-effects-default data-checked:motion-effects-default data-unchecked:hover:border-on-surface data-unchecked:focus-visible:border-on-surface data-unchecked:data-press:border-on-surface",
-        "after:absolute after:-inset-[15px] focus-visible:outline-3 focus-visible:outline-offset-11 focus-visible:outline-secondary",
+        "m3-touch-target focus-visible:outline-3 focus-visible:outline-offset-11 focus-visible:outline-secondary",
         "data-indeterminate:border-primary data-indeterminate:bg-primary data-checked:border-primary data-checked:bg-primary data-checked:state-layer-primary",
         "aria-invalid:border-error aria-invalid:state-layer-error aria-invalid:data-checked:border-error aria-invalid:data-checked:bg-error",
         "data-disabled:cursor-not-allowed data-disabled:border-on-surface/38 data-disabled:data-checked:border-transparent data-disabled:data-checked:bg-on-surface/38",

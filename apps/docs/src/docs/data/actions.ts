@@ -109,7 +109,7 @@ export const actions: DocEntry[] = [
       { from: "toggle-group", names: ["ToggleGroup", "ToggleGroupItem"] },
     ],
     notes: [
-      "spacing > 0 (default 3 = 12dp) is a standard group: pressing a button widens it by 15% and its neighbours make room.",
+      "A standard group uses size-specific spacing by default: pressing a button widens it by 15% and its neighbours make room.",
       "spacing={0} is a connected group: 2dp gaps, small inner corners, and the selected item turns fully round.",
     ],
     props: [
@@ -118,7 +118,7 @@ export const actions: DocEntry[] = [
           {
             name: "spacing",
             type: "number",
-            default: "3",
+            default: "By size",
             description: "Gap in Tailwind spacing units; 0 connects the group.",
           },
           {
@@ -159,7 +159,7 @@ export const actions: DocEntry[] = [
             type: '"connected" | "standard"',
             default: '"connected"',
             description:
-              "Connected: 2dp gaps and fused corners. Standard: 12dp gaps and the pressed button expands.",
+              "Connected: 2dp gaps and fused corners. Standard: size-specific gaps and the pressed button expands.",
           },
           {
             name: "orientation",

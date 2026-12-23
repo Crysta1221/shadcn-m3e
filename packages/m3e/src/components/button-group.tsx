@@ -9,9 +9,9 @@ import { useStandardGroup } from "@/components/m3e/use-standard-group"
 
 /*
  * M3 Expressive button groups (Compose ButtonGroup / ConnectedButtonGroup).
- *  connected: 2dp gaps, small (8dp) inner corners that shrink to extra-small
+ *  connected: 2dp gaps, size-specific inner corners that shrink to extra-small
  *             while pressed, full outer corners
- *  standard:  12dp gaps, children keep their own shapes; the pressed button
+ *  standard:  size-specific gaps, children keep their own shapes; the pressed button
  *             grows by 15% and its neighbours make room (useStandardGroup)
  */
 const H_OUTER_START =
@@ -20,15 +20,18 @@ const H_OUTER_END =
   "[&>[data-slot]:last-child]:rounded-r-(--btn-h2,1.25rem) [&>[data-slot]:last-child]:data-press:rounded-r-(--btn-h2,1.25rem)"
 
 const buttonGroupVariants = cva(
-  "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
+  "flex w-fit items-stretch m3-button-group *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
   {
     variants: {
       variant: {
-        connected: "gap-0.5",
-        standard: "items-center gap-3",
+        connected:
+          "gap-0.5 [&>[data-size^=icon]]:mx-0 [&>[data-size^=icon]]:min-w-(--m3-target-size)",
+        standard:
+          "items-center gap-(--group-gap) [&>[data-size^=icon]]:min-w-[calc(var(--m3-target-size)-var(--group-gap))]",
       },
       orientation: {
-        horizontal: "",
+        horizontal:
+          "[&>[data-size^=icon]:not(:first-child)]:ms-0 [&>[data-size^=icon]:not(:last-child)]:me-0",
         vertical: "flex-col",
       },
     },
@@ -36,13 +39,13 @@ const buttonGroupVariants = cva(
       {
         variant: "connected",
         orientation: "horizontal",
-        className: `*:data-slot:rounded-sm *:data-slot:data-press:rounded-xs ${H_OUTER_START} ${H_OUTER_END}`,
+        className: `*:data-slot:rounded-(--group-corner) *:data-slot:data-press:rounded-xs ${H_OUTER_START} ${H_OUTER_END}`,
       },
       {
         variant: "connected",
         orientation: "vertical",
         className:
-          "*:data-slot:rounded-sm *:data-slot:data-press:rounded-xs [&>[data-slot]:first-child]:rounded-t-2xl [&>[data-slot]:first-child]:data-press:rounded-t-2xl [&>[data-slot]:last-child]:rounded-b-2xl [&>[data-slot]:last-child]:data-press:rounded-b-2xl",
+          "*:data-slot:rounded-(--group-corner) *:data-slot:data-press:rounded-xs [&>[data-slot]:first-child]:rounded-t-2xl [&>[data-slot]:first-child]:data-press:rounded-t-2xl [&>[data-slot]:last-child]:rounded-b-2xl [&>[data-slot]:last-child]:data-press:rounded-b-2xl",
       },
     ],
     defaultVariants: {
