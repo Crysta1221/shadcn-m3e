@@ -36,6 +36,8 @@ export const DEFAULT_M3_THEME: M3Theme = {
 }
 
 type M3ThemeContextValue = {
+  /** Invalidated by the next color choice in this provider. */
+  beginColorSelection: () => AbortSignal
   theme: M3Theme
   /** change any part of the theme; the CSS variables follow at once */
   updateTheme: (patch: Partial<M3Theme>) => void
@@ -71,6 +73,10 @@ function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
     if (!(t.contrast in CONTRAST_LEVELS)) t.contrast = fallback.contrast
     if (typeof t.source?.primary !== "string" || !HEX.test(t.source.primary))
       t.source = fallback.source
+    if (t.motion !== "expressive" && t.motion !== "standard")
+      t.motion = fallback.motion
+    if (!Number.isFinite(t.shapeScale) || t.shapeScale < 0)
+      t.shapeScale = fallback.shapeScale
     return t
   } catch {
     return fallback
@@ -122,74 +128,97 @@ export function M3ThemeProvider({
     [theme.source, theme.variant, theme.contrast, theme.spec]
   )
 
+  // A document has one root theme. M3ThemeScope handles subtree colors.
   React.useLayoutEffect(() => {
-    let style = document.getElementById(STYLE_ID)
-    if (!style) {
-      style = document.createElement("style")
+    const existing = document.getElementById(STYLE_ID)
+    const style = existing ?? document.createElement("style")
+    const previous = style.textContent
+    if (!existing) {
       style.id = STYLE_ID
       document.head.appendChild(style)
     }
     style.textContent = css
+    return () => {
+      if (style.textContent !== css) return
+      if (existing) style.textContent = previous
+      else style.remove()
+    }
   }, [css])
 
   React.useLayoutEffect(() => {
     const root = document.documentElement
+    const oldMotion = root.dataset.motion
+    const key = "--md-sys-shape-scale"
+    const scale = String(theme.shapeScale)
+    const previous = root.style.getPropertyValue(key)
+    const priority = root.style.getPropertyPriority(key)
     root.dataset.motion = theme.motion
-    root.style.setProperty("--md-sys-shape-scale", String(theme.shapeScale))
+    root.style.setProperty(key, scale)
+    return () => {
+      if (root.dataset.motion === theme.motion) {
+        if (oldMotion === undefined) delete root.dataset.motion
+        else root.dataset.motion = oldMotion
+      }
+      if (root.style.getPropertyValue(key) === scale) {
+        root.style.setProperty(key, previous, priority)
+      }
+    }
   }, [theme.motion, theme.shapeScale])
 
-  const save = React.useCallback(
-    (next: M3Theme) => {
-      if (!persist) return
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next))
-      } catch {
-        // storage may be full or blocked: the theme still applies
-      }
-    },
-    [storageKey, persist]
-  )
+  // Persist only committed state. React may replay state updaters.
+  React.useEffect(() => {
+    if (!persist) return
+    try {
+      if (theme === defaults) localStorage.removeItem(storageKey)
+      else localStorage.setItem(storageKey, JSON.stringify(theme))
+    } catch {
+      // Storage may be full or blocked. The theme still applies.
+    }
+  }, [theme, defaults, persist, storageKey])
 
-  const updateTheme = React.useCallback(
-    (patch: Partial<M3Theme>) =>
-      setThemeState((prev) => {
-        const next = { ...prev, ...patch }
-        save(next)
-        return next
-      }),
-    [save]
-  )
+  const selection = React.useRef<AbortController | null>(null)
+  React.useLayoutEffect(() => () => selection.current?.abort(), [])
+  const beginColorSelection = React.useCallback(() => {
+    selection.current?.abort()
+    selection.current = new AbortController()
+    return selection.current.signal
+  }, [])
+
+  const updateTheme = React.useCallback((patch: Partial<M3Theme>) => {
+    if (patch.source || patch.variant) selection.current?.abort()
+    setThemeState((prev) => ({ ...prev, ...patch }))
+  }, [])
 
   const setSeedColor = React.useCallback(
     (hex: string, patch?: Partial<M3Theme>) => {
       if (!HEX.test(hex)) return
+      selection.current?.abort()
       setThemeState((prev) => {
         const variant =
           prev.variant === "baseline" || prev.variant === "image"
             ? "tonalSpot"
             : prev.variant
-        const next = { ...prev, source: { primary: hex }, variant, ...patch }
-        save(next)
-        return next
+        return { ...prev, source: { primary: hex }, variant, ...patch }
       })
     },
-    [save]
+    []
   )
 
   const resetTheme = React.useCallback(() => {
-    if (persist) {
-      try {
-        localStorage.removeItem(storageKey)
-      } catch {
-        // see save
-      }
-    }
+    selection.current?.abort()
     setThemeState(defaults)
-  }, [storageKey, persist, defaults])
+  }, [defaults])
 
   const value = React.useMemo(
-    () => ({ theme, updateTheme, setSeedColor, resetTheme, css }),
-    [theme, updateTheme, setSeedColor, resetTheme, css]
+    () => ({
+      beginColorSelection,
+      theme,
+      updateTheme,
+      setSeedColor,
+      resetTheme,
+      css,
+    }),
+    [beginColorSelection, theme, updateTheme, setSeedColor, resetTheme, css]
   )
 
   return (

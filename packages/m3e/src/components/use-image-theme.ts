@@ -26,72 +26,84 @@ export type { ImageSwatch, ThemeImage }
  * ```
  */
 export function useImageTheme() {
-  const { updateTheme } = useM3Theme()
+  const { updateTheme, beginColorSelection } = useM3Theme()
   const [swatches, setSwatches] = React.useState<ImageSwatch[]>([])
   const [preview, setPreview] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const current = React.useRef<ResolvedImage | null>(null)
 
-  React.useEffect(
+  const pending = React.useRef<AbortSignal | null>(null)
+
+  React.useLayoutEffect(
     () => () => {
+      pending.current = null
       current.current?.release()
       current.current = null
     },
     []
   )
 
-  const applySwatches = React.useCallback(
-    (found: ImageSwatch[], primary?: string) => {
-      const source = sourceFromSwatches(found, primary)
-      if (!source) return null
-      updateTheme({ source, variant: "image" })
-      return source
-    },
-    [updateTheme]
-  )
-
   /**
+   * Returns the accepted selection, or null after failure or supersession.
    * Use the image's colors as the app theme. `primary` picks the seed
    * (`#RRGGBB`, usually one of the swatches) instead of the Vibrant swatch.
    */
   const applyImage = React.useCallback(
     async (image: ThemeImage, options: { primary?: string } = {}) => {
+      const signal = beginColorSelection()
+      pending.current = signal
+      const active = () => !signal.aborted && pending.current === signal
+      const finish = () => {
+        if (pending.current === signal) {
+          pending.current = null
+          setLoading(false)
+        }
+      }
+      signal.addEventListener("abort", finish, { once: true })
       setLoading(true)
       setError(null)
+      let candidate: ResolvedImage | undefined
       try {
-        const resolved = await resolveImage(image)
-        try {
-          const found = await extractSwatches(resolved.src)
-          const source = applySwatches(found, options.primary)
-          if (!source) throw new Error("No colors found in that image")
-          current.current?.release()
-          current.current = resolved
-          setPreview(resolved.previewUrl)
-          setSwatches(found)
-          return { swatches: found, source }
-        } catch (e) {
-          resolved.release()
-          throw e
-        }
+        candidate = await resolveImage(image)
+        if (!active()) return null
+        const found = await extractSwatches(candidate.src)
+        if (!active()) return null
+        const source = sourceFromSwatches(found, options.primary)
+        if (!source) throw new Error("No colors found in that image")
+
+        current.current?.release()
+        current.current = candidate
+        candidate = undefined
+        setPreview(current.current.previewUrl)
+        setSwatches(found)
+        updateTheme({ source, variant: "image" })
+        return { swatches: found, source }
       } catch (e) {
-        setError(
-          e instanceof Error
-            ? e.message
-            : "Couldn't read colors from that image"
-        )
+        if (active())
+          setError(
+            e instanceof Error
+              ? e.message
+              : "Couldn't read colors from that image"
+          )
         return null
       } finally {
-        setLoading(false)
+        candidate?.release()
+        signal.removeEventListener("abort", finish)
+        finish()
       }
     },
-    [applySwatches]
+    [beginColorSelection, updateTheme]
   )
 
   /** switch the seed to another swatch of the last image */
   const pickSwatch = React.useCallback(
-    (hex: string) => applySwatches(swatches, hex),
-    [applySwatches, swatches]
+    (hex: string) => {
+      const source = sourceFromSwatches(swatches, hex)
+      if (source) updateTheme({ source, variant: "image" })
+      return source
+    },
+    [updateTheme, swatches]
   )
 
   return { applyImage, pickSwatch, swatches, preview, loading, error }

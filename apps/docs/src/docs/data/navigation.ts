@@ -322,6 +322,7 @@ export const navigation: DocEntry[] = [
     ],
     showcase: "sidebar-layout",
     notes: [
+      "The host owns persistence and keyboard shortcuts. Supply open to control the sidebar. With defaultOpen, onOpenChange observes local changes.",
       "SidebarProvider uses the viewport breakpoint by default. In an embedded layout, measure its container and pass isMobile to use that width instead.",
     ],
     props: [
@@ -508,7 +509,8 @@ export const navigation: DocEntry[] = [
       "DatePicker is docked: type mm/dd/yyyy or open the calendar. It is controlled with value / onValueChange, or uncontrolled with defaultValue.",
       "DatePickerModal opens from trigger (any element) or from open / onOpenChange. The date is only handed over when OK is pressed, through onConfirm.",
       'Use mode="range" for a start and an end date; value and onConfirm then take { from, to }.',
-      "The calendar underneath is Calendar (react-day-picker), so its disabled matchers work: pass disabled to the modal or disabledDates to the docked picker.",
+      "Supplying value keeps the docked picker controlled even when it is undefined. Omit value to use defaultValue.",
+      "Disabled matchers apply to calendar selection and text input: pass disabled to the modal or disabledDates to the docked picker.",
     ],
     props: [
       {

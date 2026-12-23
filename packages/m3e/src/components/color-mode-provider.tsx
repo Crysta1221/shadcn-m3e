@@ -121,6 +121,16 @@ export function ColorModeProvider({
     [mode, setMode]
   )
 
+  React.useLayoutEffect(() => {
+    const classes = document.documentElement.classList
+    const light = classes.contains("light")
+    const dark = classes.contains("dark")
+    return () => {
+      classes.toggle("light", light)
+      classes.toggle("dark", dark)
+    }
+  }, [])
+
   // put the resolved mode on <html>, and follow the OS while mode is `system`
   React.useEffect(() => {
     const apply = () => {

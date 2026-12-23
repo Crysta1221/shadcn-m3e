@@ -100,7 +100,8 @@ export function GalleryIcon({ name }: { name: string }) {
   return <Icon name={name} size={20} />
 }
 
-// The host owns the document outside the lifetime of this preview.
+// Eva also runs this adapter against the pinned upstream provider, which
+// does not restore the document when the preview unmounts.
 export function GalleryProvider({ children }: { children: React.ReactNode }) {
   React.useInsertionEffect(() => {
     const root = document.documentElement

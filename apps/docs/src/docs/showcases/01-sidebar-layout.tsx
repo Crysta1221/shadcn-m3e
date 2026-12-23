@@ -16,13 +16,14 @@ import { Icon } from "@/components/m3e/icon"
 export const meta = {
   title: "Page with a sidebar",
   description:
-    "A navigation sidebar beside the page content. Toggle it with the button or Ctrl/⌘ B; under 768px it opens as a sheet.",
+    "A navigation sidebar beside the page content. Toggle it with the button or Ctrl/⌘ B while focused inside the example; under 768px it opens as a sheet.",
   frame: 480,
   uses: ["sidebar"],
 }
 
 export default function Demo() {
   const ref = React.useRef<HTMLDivElement>(null)
+  const trigger = React.useRef<HTMLButtonElement>(null)
   const [isMobile, setIsMobile] = React.useState(true)
   React.useEffect(() => {
     const element = ref.current
@@ -34,7 +35,24 @@ export default function Demo() {
     return () => observer.disconnect()
   }, [])
   return (
-    <SidebarProvider ref={ref} isMobile={isMobile}>
+    <SidebarProvider
+      ref={ref}
+      isMobile={isMobile}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.repeat ||
+          event.altKey ||
+          !(event.metaKey || event.ctrlKey) ||
+          event.key !== "b" ||
+          (event.target instanceof HTMLElement &&
+            event.target.closest("input,textarea,[contenteditable]"))
+        )
+          return
+        event.preventDefault()
+        trigger.current?.click()
+      }}
+    >
       <Sidebar>
         <SidebarContent>
           <SidebarGroup>
@@ -61,7 +79,7 @@ export default function Demo() {
       </Sidebar>
       <SidebarInset>
         <header className="flex h-14 items-center gap-2 px-4">
-          <SidebarTrigger />
+          <SidebarTrigger ref={trigger} />
           <h1 className="text-title-medium">Home</h1>
         </header>
         <div className="p-4 text-body-medium text-on-surface-variant">

@@ -1,7 +1,11 @@
 "use client"
 
 import * as React from "react"
-import type { DateRange, Matcher } from "react-day-picker"
+import {
+  dateMatchModifiers,
+  type DateRange,
+  type Matcher,
+} from "react-day-picker"
 
 import { Button } from "@/components/m3e/button"
 import { Calendar } from "@/components/m3e/calendar"
@@ -210,7 +214,17 @@ type BodyProps = Required<Pick<PickerBase, "startYear" | "endYear">> &
     close: () => void
   }
 
-const invalidDateText = (text: string) => text !== "" && !parseDateInput(text)
+// Both picker presentations use the calendar's matcher semantics for typed dates.
+function unavailable(date: Date | undefined, disabled?: Matcher | Matcher[]) {
+  return !!date && disabled !== undefined && dateMatchModifiers(date, disabled)
+}
+
+function dateError(text: string, disabled?: Matcher | Matcher[]) {
+  if (!text) return undefined
+  const date = parseDateInput(text)
+  if (!date) return "Invalid date format."
+  return unavailable(date, disabled) ? "Date unavailable." : undefined
+}
 
 function PickerBody({
   mode,
@@ -236,7 +250,10 @@ function PickerBody({
   )
   const [view, setView] = React.useState(defaultView)
   const [years, setYears] = React.useState(false)
-  const [texts, setTexts] = React.useState<[string, string]>(["", ""])
+  const [texts, setTexts] = React.useState<[string, string]>(() => [
+    formatDateInput(isRange ? range?.from : single),
+    formatDateInput(range?.to),
+  ])
   const firstField = React.useRef<HTMLInputElement>(null)
   const yearTrigger = React.useRef<HTMLButtonElement>(null)
 
@@ -248,6 +265,9 @@ function PickerBody({
   const complete = isRange ? !!range?.from && !!range?.to : !!single
   const from = isRange ? range?.from : single
   const to = isRange ? range?.to : undefined
+
+  const startError = dateError(texts[0], disabled)
+  const endError = dateError(texts[1], disabled)
 
   const headline = isRange
     ? `${from ? short(from, locale) : "Start date"} – ${to ? short(to, locale) : "End date"}`
@@ -276,6 +296,12 @@ function PickerBody({
     setRange({ from: a ?? undefined, to: b ?? undefined })
   }
   const backwards = isRange && !!from && !!to && to < from
+
+  const canConfirm =
+    complete &&
+    !backwards &&
+    !unavailable(from, disabled) &&
+    !unavailable(to, disabled)
 
   const calendarProps = {
     month,
@@ -414,8 +440,8 @@ function PickerBody({
             inputMode="numeric"
             ref={firstField}
             value={texts[0]}
-            error={invalidDateText(texts[0])}
-            errorText="Invalid date format."
+            error={!!startError}
+            errorText={startError}
             onChange={(e) => type(0, e.target.value)}
           />
           {isRange && (
@@ -425,12 +451,8 @@ function PickerBody({
               supportingText="mm/dd/yyyy"
               inputMode="numeric"
               value={texts[1]}
-              error={invalidDateText(texts[1]) || backwards}
-              errorText={
-                backwards
-                  ? "End date is before the start."
-                  : "Invalid date format."
-              }
+              error={!!endError || backwards}
+              errorText={backwards ? "End date is before the start." : endError}
               onChange={(e) => type(1, e.target.value)}
             />
           )}
@@ -441,7 +463,7 @@ function PickerBody({
         <DialogClose render={<Button variant="text" />}>Cancel</DialogClose>
         <Button
           variant="text"
-          disabled={!complete || backwards}
+          disabled={!canConfirm}
           onClick={() => {
             if (isRange && range?.from && range.to)
               onConfirm({ from: range.from, to: range.to })
@@ -534,17 +556,19 @@ export type DatePickerProps = {
  * The docked date picker: a text field you can type a date into, and a
  * calendar in a popup under it.
  */
-function DatePicker({
-  value,
-  defaultValue,
-  onValueChange,
-  label = "Date",
-  placeholder = "mm/dd/yyyy",
-  disabled,
-  disabledDates,
-  className,
-}: DatePickerProps) {
-  const controlled = value !== undefined
+function DatePicker(props: DatePickerProps) {
+  const {
+    value,
+    defaultValue,
+    onValueChange,
+    label = "Date",
+    placeholder = "mm/dd/yyyy",
+    disabled,
+    disabledDates,
+    className,
+  } = props
+  // A controlled field can be empty. Its old internal value must never resurface.
+  const controlled = "value" in props
   const [internal, setInternal] = React.useState(defaultValue)
   const date = controlled ? value : internal
   const [text, setText] = React.useState(formatDateInput(date))
@@ -558,13 +582,15 @@ function DatePicker({
     setText(formatDateInput(date))
   }
 
+  const error = dateError(text, disabledDates)
   const commit = (next: Date | undefined) => {
+    if (disabled || unavailable(next, disabledDates)) return
     if (!controlled) setInternal(next)
     onValueChange?.(next)
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={!disabled && open} onOpenChange={setOpen}>
       <div ref={anchor} className={cn("w-64", className)}>
         <TextField
           label={label}
@@ -572,8 +598,11 @@ function DatePicker({
           inputMode="numeric"
           disabled={disabled}
           value={text}
-          error={text !== "" && !parseDateInput(text)}
-          errorText="Invalid date format."
+          error={!!error}
+          errorText={error}
+          onBlur={() => {
+            if (controlled && !error) setText(formatDateInput(date))
+          }}
           onChange={(e) => {
             const next = e.target.value
             setText(next)
@@ -583,6 +612,7 @@ function DatePicker({
           }}
           trailingIcon={
             <PopoverTrigger
+              disabled={disabled}
               render={
                 <Button
                   variant="ghost"
