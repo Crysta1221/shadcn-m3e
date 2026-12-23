@@ -39,7 +39,7 @@ const itemVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent",
+        default: "rounded-none border-transparent",
         outline: "border-outline-variant",
         muted: "border-transparent bg-surface-container",
         /* M3E segmented list: 4dp items with 16dp ends; hover → 12dp, press/select → 16dp */
@@ -47,7 +47,8 @@ const itemVariants = cva(
           "rounded-xs border-transparent bg-surface first:rounded-t-lg last:rounded-b-lg only:rounded-lg hover:rounded-md has-focus-visible:rounded-lg data-press:rounded-lg data-selected:rounded-lg data-selected:bg-secondary-container data-selected:text-on-secondary-container",
       },
       size: {
-        default: "min-h-14 gap-3 px-4 py-2.5",
+        default:
+          "min-h-14 gap-3 px-4 py-2.5 has-data-[slot=item-description]:min-h-18",
         sm: "min-h-12 gap-3 px-3 py-2",
         xs: "gap-2.5 px-3 py-2.5 in-data-[slot=dropdown-menu-content]:p-0",
       },
@@ -89,9 +90,9 @@ const itemMediaVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        icon: "[&_svg:not([class*='size-'])]:size-4",
+        icon: "[&_svg:not([class*='size-'])]:size-6 group-data-[variant=segmented]/item:[&_svg:not([class*='size-'])]:size-5",
         image:
-          "size-14 overflow-hidden rounded-md group-data-[size=sm]/item:size-10 group-data-[size=xs]/item:size-6 group-data-[size=xs]/item:rounded-md [&_img]:size-full [&_img]:object-cover",
+          "size-14 overflow-hidden rounded-none group-data-[size=sm]/item:size-10 group-data-[size=xs]/item:size-6 group-data-[size=xs]/item:rounded-md group-data-[variant=segmented]/item:rounded-sm [&_img]:size-full [&_img]:object-cover",
       },
     },
     defaultVariants: {

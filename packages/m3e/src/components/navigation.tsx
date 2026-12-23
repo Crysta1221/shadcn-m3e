@@ -85,26 +85,32 @@ function NavItem({
     // icon and label share one pill (bar: 40dp, rail: 56dp)
     <span
       className={cn(
-        "relative flex items-center gap-2 rounded-full px-4",
+        "relative flex items-center rounded-full px-4",
+        ctx.rail ? "gap-2" : "gap-1",
         ctx.rail ? (ctx.compact ? "h-10 w-full" : "h-14 w-full") : "h-10"
       )}
     >
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-0 overflow-hidden rounded-full transition-[background-color] duration-75 ease-out group-hover/nav-item:bg-on-surface/8 group-data-active/nav-item:motion-effects-fast",
+          "pointer-events-none absolute inset-0 overflow-hidden rounded-full transition-[background-color] motion-effects-default group-hover/nav-item:bg-on-surface/8",
           indicatorState,
           "group-data-active/nav-item:group-hover/nav-item:bg-[color-mix(in_srgb,var(--md-sys-color-on-secondary-container)_8%,var(--md-sys-color-secondary-container))]"
         )}
       >
         <Ripple />
       </span>
-      <span className="relative grid place-items-center text-on-surface-variant transition-colors motion-effects-fast group-data-active/nav-item:text-on-secondary-container">
+      <span className="relative grid place-items-center text-on-surface-variant transition-colors motion-effects-default group-data-active/nav-item:text-on-secondary-container">
         {glyph}
         {badgeNode}
       </span>
       {label != null && (
-        <span className="relative max-w-full truncate text-label-large text-on-surface-variant transition-colors motion-effects-fast group-data-active/nav-item:text-on-secondary-container">
+        <span
+          className={cn(
+            "relative max-w-full truncate text-on-surface-variant transition-colors motion-effects-default group-data-active/nav-item:text-secondary",
+            ctx.rail ? "text-label-large" : "text-label-medium"
+          )}
+        >
           {label}
         </span>
       )}
@@ -112,11 +118,11 @@ function NavItem({
   ) : (
     // icon in a 56×32dp indicator, label below
     <>
-      <span className="relative grid h-8 w-14 place-items-center text-on-surface-variant transition-colors motion-effects-fast group-data-active/nav-item:text-on-secondary-container">
+      <span className="relative grid h-8 w-14 place-items-center text-on-surface-variant transition-colors motion-effects-default group-data-active/nav-item:text-on-secondary-container">
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-0 origin-center scale-x-0 overflow-hidden rounded-full bg-secondary-container transition-transform duration-100 ease-out group-data-active/nav-item:scale-x-100 group-data-active/nav-item:motion-spatial-fast",
+            "pointer-events-none absolute inset-0 origin-center scale-x-0 overflow-hidden rounded-full bg-secondary-container transition-transform motion-spatial-fast group-data-active/nav-item:scale-x-100",
             indicatorState
           )}
         >
@@ -124,13 +130,13 @@ function NavItem({
         </span>
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-full transition-colors motion-effects-fast group-hover/nav-item:bg-on-surface/8 group-data-active/nav-item:group-hover/nav-item:bg-transparent"
+          className="pointer-events-none absolute inset-0 rounded-full transition-colors motion-effects-default group-hover/nav-item:bg-on-surface/8 group-data-active/nav-item:group-hover/nav-item:bg-transparent"
         />
         <span className="relative">{glyph}</span>
         {badgeNode}
       </span>
       {label != null && (
-        <span className="max-w-full truncate text-label-medium text-on-surface-variant transition-colors motion-effects-fast group-data-active/nav-item:text-label-medium-emphasized group-data-active/nav-item:text-on-surface">
+        <span className="max-w-full truncate text-label-medium text-on-surface-variant transition-colors motion-effects-default group-data-active/nav-item:text-secondary">
           {label}
         </span>
       )}

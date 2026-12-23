@@ -47,7 +47,7 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "state-layer-circle pointer-events-none absolute top-1/2 left-0 flex -translate-y-1/2 items-center justify-center rounded-full bg-outline transition-shape [transition-property:width,height,translate,background-color] state-layer-on-surface",
+          "state-layer-circle pointer-events-none absolute top-1/2 left-0 flex -translate-y-1/2 items-center justify-center rounded-full bg-outline motion-switch-thumb state-layer-on-surface",
           // unchecked 16dp (centered 16dp from the outer left edge), checked 24dp, pressed 28dp
           "group-data-[size=default]/switch:size-4 group-data-[size=default]/switch:translate-x-1.5",
           "group-data-[size=default]/switch:data-checked:size-6 group-data-[size=default]/switch:data-checked:translate-x-[22px]",
@@ -56,7 +56,7 @@ function Switch({
           "group-data-[size=default]/switch:data-unchecked:has-data-[slot=switch-unchecked-icon]:not-group-data-press/switch:size-6 group-data-[size=default]/switch:data-unchecked:has-data-[slot=switch-unchecked-icon]:not-group-data-press/switch:translate-x-0.5",
           "group-data-[size=sm]/switch:size-3 group-data-[size=sm]/switch:translate-x-1 group-data-[size=sm]/switch:group-data-press/switch:size-5 group-data-[size=sm]/switch:group-data-press/switch:translate-x-0 group-data-[size=sm]/switch:data-checked:size-4 group-data-[size=sm]/switch:data-checked:translate-x-[18px] group-data-[size=sm]/switch:group-data-press/switch:data-checked:translate-x-4",
           "group-data-[size=sm]/switch:data-unchecked:has-data-[slot=switch-unchecked-icon]:not-group-data-press/switch:size-4 group-data-[size=sm]/switch:data-unchecked:has-data-[slot=switch-unchecked-icon]:not-group-data-press/switch:translate-x-0.5",
-          "group-hover/switch:bg-on-surface-variant data-checked:bg-on-primary data-checked:state-layer-primary group-hover/switch:data-checked:bg-primary-container",
+          "group-hover/switch:bg-on-surface-variant group-focus-visible/switch:bg-on-surface-variant group-data-press/switch:bg-on-surface-variant data-checked:bg-on-primary data-checked:state-layer-primary group-hover/switch:data-checked:bg-primary-container group-focus-visible/switch:data-checked:bg-primary-container group-data-press/switch:data-checked:bg-primary-container",
           "group-hover/switch:before:opacity-8 group-focus-visible/switch:before:opacity-10 group-data-press/switch:before:opacity-10",
           "group-data-disabled/switch:bg-on-surface/38 group-data-disabled/switch:before:opacity-0! group-data-disabled/switch:data-checked:bg-surface",
           "group-data-[size=sm]/switch:[--state-layer-size:32px]"

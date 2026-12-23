@@ -103,12 +103,12 @@ function Calendar({
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) p-0 select-none aria-disabled:opacity-38",
+          "my-0 size-(--cell-size) min-w-0 p-0 select-none aria-disabled:opacity-38",
           defaultClassNames.button_previous
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) p-0 select-none aria-disabled:opacity-38",
+          "my-0 size-(--cell-size) min-w-0 p-0 select-none aria-disabled:opacity-38",
           defaultClassNames.button_next
         ),
         month_caption: cn(
@@ -219,8 +219,9 @@ function CalendarDayButton({
       data-range-start={modifiers.range_start}
       data-range-end={modifiers.range_end}
       data-range-middle={modifiers.range_middle}
+      // Adjacent columns share an edge. Keep the hit area inside its day.
       className={cn(
-        "relative isolate z-10 mx-auto flex size-(--cell-size) flex-col gap-1 border-0 text-body-large leading-none font-normal text-on-surface group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:outline-3 group-data-[focused=true]/day:outline-offset-2 group-data-[focused=true]/day:outline-secondary data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-on-primary data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-transparent data-[range-middle=true]:text-on-secondary-container data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-on-primary data-[selected-single=true]:bg-primary data-[selected-single=true]:text-on-primary [&>span]:text-body-small [&>span]:opacity-70",
+        "relative isolate z-10 mx-auto my-0 flex size-(--cell-size) flex-col gap-1 border-0 text-body-large leading-none font-normal text-on-surface group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:outline-3 group-data-[focused=true]/day:outline-offset-2 group-data-[focused=true]/day:outline-secondary after:w-full data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-on-primary data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-transparent data-[range-middle=true]:text-on-secondary-container data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-on-primary data-[selected-single=true]:bg-primary data-[selected-single=true]:text-on-primary [&>span]:text-body-small [&>span]:opacity-70",
         defaultClassNames.day,
         className
       )}

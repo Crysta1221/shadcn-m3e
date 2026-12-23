@@ -164,7 +164,7 @@ function FabMenuTrigger({
           color: open ? "primary" : "primary-container",
           size: "default",
         }),
-        "transition-[border-radius,background-color,color,box-shadow,width] motion-spatial-fast",
+        "motion-spring-shape",
         open && "rounded-[28px]",
         className
       )}
@@ -174,7 +174,7 @@ function FabMenuTrigger({
       <span className="relative grid size-6 place-items-center">
         <span
           className={cn(
-            "absolute transition-[opacity,transform] motion-effects-default",
+            "absolute motion-scale-fade",
             open ? "scale-50 rotate-90 opacity-0" : "scale-100 opacity-100"
           )}
         >
@@ -182,7 +182,7 @@ function FabMenuTrigger({
         </span>
         <span
           className={cn(
-            "absolute transition-[opacity,transform] motion-effects-default",
+            "absolute motion-scale-fade",
             open ? "scale-100 opacity-100" : "scale-50 -rotate-90 opacity-0"
           )}
         >
@@ -289,10 +289,10 @@ function FabMenuItem({
       }}
       className={cn(
         "state-layer relative inline-flex h-14 cursor-pointer items-center gap-2 overflow-hidden rounded-full bg-primary-container px-6 text-title-medium whitespace-nowrap text-on-primary-container shadow-elevation-3 focus-ring outline-none",
-        "transition-[opacity,transform,box-shadow] [transition-delay:calc(var(--i,0)*35ms)] motion-spatial-default",
+        "motion-scale-fade motion-safe:[transition-delay:calc(var(--i,0)*35ms)]",
         open
           ? "translate-y-0 scale-100 opacity-100"
-          : "translate-y-4 scale-75 opacity-0 [transition-delay:0ms]",
+          : "translate-y-4 scale-75 opacity-0 motion-safe:[transition-delay:0ms]",
         "[&_svg]:size-6",
         className
       )}

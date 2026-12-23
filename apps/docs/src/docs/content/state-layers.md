@@ -27,7 +27,7 @@ Use `state-layer-<color>` to overlay another color, and `state-layer-circle` for
 
 ## Pressed state
 
-Components set `data-press` on themselves while pressed, and keep it for at least 225ms so a fast click still shows the whole shape morph. Style it instead of `:active`:
+Components set `data-press` while a pointer or activation key is held. Release, cancellation, focus loss or a new press clears that state. The ripple has its own minimum display time of 225ms and can finish after release. Synthetic clicks without a physical press still show a ripple. Use `data-press` for styling.
 
 ```tsx
 <button className="transition-shape rounded-full data-press:rounded-lg">

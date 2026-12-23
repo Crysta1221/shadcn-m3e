@@ -51,7 +51,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "z-50 inline-flex min-h-6 w-fit max-w-xs motion-popup items-center gap-1.5 rounded-xs bg-inverse-surface px-2 py-1 text-body-small text-inverse-on-surface has-data-[slot=kbd]:pr-1 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:bg-inverse-on-surface/20 **:data-[slot=kbd]:text-inverse-on-surface",
+            "z-50 inline-flex min-h-6 w-fit max-w-[320px] min-w-10 motion-popup items-center justify-center gap-1.5 rounded-xs bg-inverse-surface px-2 py-1 text-body-small text-inverse-on-surface has-data-[slot=kbd]:pr-1 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:bg-inverse-on-surface/20 **:data-[slot=kbd]:text-inverse-on-surface",
             className
           )}
           {...props}

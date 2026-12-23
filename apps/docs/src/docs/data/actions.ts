@@ -338,4 +338,13 @@ export const actions: DocEntry[] = [
       },
     ],
   },
+  {
+    slug: "ripple",
+    name: "Ripple",
+    category: "Actions",
+    icon: "touch_app",
+    origin: "m3e",
+    description: "Press feedback for custom interactive surfaces.",
+    imports: [{ from: "ripple", names: ["Ripple"] }],
+  },
 ]

@@ -5,10 +5,8 @@ import { cn } from "@/lib/m3e/cn"
 /*
  * Press feedback for M3 components.
  *
- * 1. Pressed state — `data-press` on the control, held for at least 225ms so a
- *    quick click still shows the whole shape morph (matraic/m3e
- *    PressedController: pointer presses start at once, Space holds until
- *    keyup, Enter/other keyboard clicks hold for the minimum).
+ * 1. The control tracks the current interaction. Releasing a button lets
+ *    its shape return immediately, even while its ripple is still visible.
  *
  * 2. Ripple — port of Material Web's <md-ripple> press animation (Apache-2.0,
  *    material-components/material-web ripple/internal/ripple.ts): a soft-edged
@@ -17,7 +15,7 @@ import { cn } from "@/lib/m3e/cn"
  *    fades in over 105ms, out over 375ms; touches wait 150ms so scrolling
  *    never lights anything up.
  */
-const MINIMUM_PRESS_MS = 225
+const MINIMUM_RIPPLE_MS = 225
 const PRESS_GROW_MS = 450
 const INITIAL_ORIGIN_SCALE = 0.2
 const PADDING = 10
@@ -51,72 +49,58 @@ function controlOf(host: HTMLElement): HTMLElement | null {
   return el
 }
 
-/**
- * Tracks the pressed state of `target` as `data-press`, held for at least
- * 225ms. Returns a cleanup function.
- */
+// A layout may show one active press. Outgoing ripples can overlap.
+// https://m3.material.io/foundations/interaction/states/applying-states
+const activePress = new WeakMap<Document, () => void>()
+
 function trackPress(target: HTMLElement) {
-  let since = 0
-  let timer = 0
-  // the click a Space press produces on keyup is part of that press
-  let spaceClick = false
+  const doc = target.ownerDocument
+  const win = doc.defaultView ?? window
+  let input: number | string | null = null
 
-  const down = () => {
-    window.clearTimeout(timer)
-    since = performance.now()
+  const release = () => {
+    if (input === null) return
+    input = null
+    activePress.delete(doc)
+    target.removeAttribute("data-press")
+    doc.removeEventListener("pointerup", onPointerEnd, true)
+    doc.removeEventListener("pointercancel", onPointerEnd, true)
+    doc.removeEventListener("keyup", onKeyUp, true)
+    target.removeEventListener("blur", release)
+    win.removeEventListener("blur", release)
+  }
+  const down = (source: number | string) => {
+    activePress.get(doc)?.()
+    activePress.set(doc, release)
+    input = source
     target.setAttribute("data-press", "")
+    doc.addEventListener("pointerup", onPointerEnd, true)
+    doc.addEventListener("pointercancel", onPointerEnd, true)
+    doc.addEventListener("keyup", onKeyUp, true)
+    target.addEventListener("blur", release)
+    win.addEventListener("blur", release)
   }
-  const release = () => target.removeAttribute("data-press")
-  const up = () => {
-    if (!since) return
-    const left = MINIMUM_PRESS_MS - (performance.now() - since)
-    since = 0
-    if (left > 0) timer = window.setTimeout(release, left)
-    else release()
-  }
-
   const onPointerDown = (e: PointerEvent) => {
-    if (e.pointerType === "mouse" && e.button > 1) return
-    if (isDisabled(target)) return
-    down()
+    if (e.isPrimary && e.button === 0 && !isDisabled(target)) down(e.pointerId)
+  }
+  const onPointerEnd = (e: PointerEvent) => {
+    if (input === e.pointerId) release()
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== target || e.repeat || isDisabled(target)) return
-    if (e.key === " ") {
-      spaceClick = true
-      down()
-    }
+    if (e.key === " " || e.key === "Enter") down(e.key)
   }
   const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key === " ") up()
-  }
-  // Enter (and other synthetic clicks) carry detail 0
-  const onClick = (e: MouseEvent) => {
-    if (spaceClick) {
-      spaceClick = false
-      return
-    }
-    if (e.detail === 0 && !since && !isDisabled(target)) {
-      down()
-      up()
-    }
+    if (input === e.key) release()
   }
 
+  // Activation without a physical down event still gets the click ripple.
   target.addEventListener("pointerdown", onPointerDown)
   target.addEventListener("keydown", onKeyDown)
-  target.addEventListener("keyup", onKeyUp)
-  target.addEventListener("click", onClick)
-  document.addEventListener("pointerup", up)
-  document.addEventListener("pointercancel", up)
   return () => {
-    window.clearTimeout(timer)
-    target.removeAttribute("data-press")
+    release()
     target.removeEventListener("pointerdown", onPointerDown)
     target.removeEventListener("keydown", onKeyDown)
-    target.removeEventListener("keyup", onKeyUp)
-    target.removeEventListener("click", onClick)
-    document.removeEventListener("pointerup", up)
-    document.removeEventListener("pointercancel", up)
   }
 }
 
@@ -155,7 +139,13 @@ function trackRipple(
           `translate(${to.x}px, ${to.y}px) scale(${scale})`,
         ],
       },
-      { duration: PRESS_GROW_MS, easing: EASING_STANDARD, fill: "forwards" }
+      {
+        duration: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? 1
+          : PRESS_GROW_MS,
+        easing: EASING_STANDARD,
+        fill: "forwards",
+      }
     )
   }
 
@@ -166,13 +156,14 @@ function trackRipple(
     const release = () => {
       if (grow === animation) press.removeAttribute("data-pressed")
     }
-    if (played >= MINIMUM_PRESS_MS) release()
-    else window.setTimeout(release, MINIMUM_PRESS_MS - played)
+    if (played >= MINIMUM_RIPPLE_MS) release()
+    else window.setTimeout(release, MINIMUM_RIPPLE_MS - played)
   }
 
   const cleanupUp = () => {
-    window.removeEventListener("pointerup", onPointerUp)
-    window.removeEventListener("pointercancel", onPointerCancel)
+    window.removeEventListener("blur", onPointerCancel)
+    window.removeEventListener("pointerup", onPointerUp, true)
+    window.removeEventListener("pointercancel", onPointerCancel, true)
   }
   const onPointerDown = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0 || isDisabled(target)) return
@@ -185,8 +176,9 @@ function trackRipple(
     } else {
       start(e)
     }
-    window.addEventListener("pointerup", onPointerUp)
-    window.addEventListener("pointercancel", onPointerCancel)
+    window.addEventListener("blur", onPointerCancel)
+    window.addEventListener("pointerup", onPointerUp, true)
+    window.addEventListener("pointercancel", onPointerCancel, true)
   }
   const onPointerUp = () => {
     cleanupUp()
@@ -213,11 +205,16 @@ function trackRipple(
       e.key === " " &&
       !e.repeat &&
       !isDisabled(target)
-    )
+    ) {
       start()
+      window.addEventListener("blur", onPointerCancel)
+    }
   }
   const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key === " ") end()
+    if (e.key === " ") {
+      window.removeEventListener("blur", onPointerCancel)
+      end()
+    }
   }
   const onClick = (e: MouseEvent) => {
     if (
@@ -253,6 +250,7 @@ function trackRipple(
 
   target.addEventListener("pointerdown", onPointerDown)
   target.addEventListener("pointerleave", onPointerLeave)
+  target.addEventListener("blur", onPointerCancel)
   target.addEventListener("keydown", onKeyDown)
   target.addEventListener("keyup", onKeyUp)
   target.addEventListener("click", onClick)
@@ -262,6 +260,7 @@ function trackRipple(
     window.clearTimeout(touchTimer)
     target.removeEventListener("pointerdown", onPointerDown)
     target.removeEventListener("pointerleave", onPointerLeave)
+    target.removeEventListener("blur", onPointerCancel)
     target.removeEventListener("keydown", onKeyDown)
     target.removeEventListener("keyup", onKeyUp)
     target.removeEventListener("click", onClick)
@@ -271,7 +270,7 @@ function trackRipple(
 
 /**
  * M3 press feedback. Drop it inside any interactive element: it marks the
- * element with `data-press` while pressed (≥225ms) and draws the ripple,
+ * element with `data-press` until release and draws an independent ripple,
  * clipped to the element's corners. The element needs `position: relative`
  * (the `state-layer` utility sets it). The ripple color is `currentColor`, or
  * `--ripple-color`.

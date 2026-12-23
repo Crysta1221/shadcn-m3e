@@ -277,7 +277,7 @@ function SearchView({
               : outlined
                 ? "relative rounded-full border border-outline bg-surface"
                 : "relative rounded-full bg-surface-container-high shadow-elevation-3",
-            "transition-shape motion-spatial-default",
+            "transition-shape",
             className
           )}
           {...props}
@@ -297,7 +297,7 @@ function SearchView({
         data-variant="docked"
         data-open={open || undefined}
         className={cn(
-          "relative w-full overflow-hidden rounded-2xl transition-shape motion-spatial-default",
+          "relative w-full overflow-hidden rounded-2xl transition-shape",
           outlined
             ? "border border-outline bg-surface"
             : "bg-surface-container-high shadow-elevation-3",
@@ -308,7 +308,7 @@ function SearchView({
         {header}
         <div
           className={cn(
-            "grid transition-[grid-template-rows] motion-spatial-default",
+            "grid transition-[grid-template-rows] motion-spatial-fast",
             open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
           )}
         >

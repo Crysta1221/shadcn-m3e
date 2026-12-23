@@ -25,7 +25,7 @@ const buttonGroupVariants = cva(
     variants: {
       variant: {
         connected: "gap-0.5",
-        standard: "items-center gap-3 *:overflow-hidden",
+        standard: "items-center gap-3",
       },
       orientation: {
         horizontal: "",

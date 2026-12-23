@@ -8,49 +8,54 @@ import { cn } from "@/lib/m3e/cn"
 /*
  * M3 Expressive split button (Compose SplitButton* tokens): a leading action
  * and a trailing menu button 2dp apart. Outer corners are full, inner corners
- * extra-small, growing on press; while the menu is open the trailing button
- * turns into a circle and its arrow flips.
+ * size-dependent, growing on hover, keyboard focus or press. The open trailing button
+ * rounds both sides. Its width includes the two token insets and icon.
  */
 const splitSizes = {
   xs: {
     height: 32,
+    offset: "-translate-x-[1px]",
     inner: "4px",
     pressed: "8px",
     lead: "pl-3 pr-2.5",
-    trail: "w-8 px-0",
-    icon: 20,
+    trail: "w-12 px-0",
+    icon: "size-[22px]",
   },
   sm: {
     height: 40,
+    offset: "-translate-x-[1px]",
     inner: "4px",
     pressed: "12px",
     lead: "pl-4 pr-3",
-    trail: "w-10 px-0",
-    icon: 22,
+    trail: "w-12 px-0",
+    icon: "size-[22px]",
   },
   md: {
     height: 56,
+    offset: "-translate-x-[2px]",
     inner: "4px",
     pressed: "12px",
     lead: "px-6",
     trail: "w-14 px-0",
-    icon: 26,
+    icon: "size-[26px]",
   },
   lg: {
     height: 96,
+    offset: "-translate-x-[3px]",
     inner: "8px",
     pressed: "20px",
     lead: "px-12",
     trail: "w-24 px-0",
-    icon: 38,
+    icon: "size-[38px]",
   },
   xl: {
     height: 136,
+    offset: "-translate-x-[6px]",
     inner: "12px",
     pressed: "20px",
     lead: "px-16",
     trail: "w-34 px-0",
-    icon: 50,
+    icon: "size-[50px]",
   },
 } as const
 
@@ -96,16 +101,17 @@ function SplitButton({
       data-open={open || undefined}
       className={cn(
         s.trail,
-        "rounded-l-(--split-inner) rounded-r-(--btn-h2) data-press:rounded-l-(--split-pressed) data-press:rounded-r-(--btn-h2) data-open:rounded-(--btn-h2) data-open:data-press:rounded-(--btn-h2)"
+        "my-0",
+        "rounded-l-(--split-inner) rounded-r-(--btn-h2) hover:rounded-l-(--split-pressed) focus-visible:rounded-l-(--split-pressed) data-press:rounded-l-(--split-pressed) data-press:rounded-r-(--btn-h2) data-open:rounded-(--btn-h2) data-open:hover:rounded-(--btn-h2) data-open:focus-visible:rounded-(--btn-h2) data-open:data-press:rounded-(--btn-h2)"
       )}
       {...trailingProps}
     >
       <Icon
         name="keyboard_arrow_down"
-        size={s.icon}
         className={cn(
+          s.icon,
           "transition-transform duration-(--md-sys-motion-spring-fast-spatial-duration) ease-spatial-fast",
-          open && "rotate-180"
+          open ? "rotate-180" : s.offset
         )}
       />
     </Button>
@@ -113,7 +119,11 @@ function SplitButton({
   return (
     <div
       data-slot="split-button"
-      className={cn(splitButtonVariants(), className)}
+      className={cn(
+        splitButtonVariants(),
+        size === "xs" ? "my-2" : size === "sm" && "my-1",
+        className
+      )}
       style={
         {
           "--split-inner": s.inner,
@@ -129,7 +139,8 @@ function SplitButton({
         onClick={onAction}
         className={cn(
           s.lead,
-          "rounded-l-(--btn-h2) rounded-r-(--split-inner) data-press:rounded-l-(--btn-h2) data-press:rounded-r-(--split-pressed)"
+          "my-0",
+          "rounded-l-(--btn-h2) rounded-r-(--split-inner) hover:rounded-r-(--split-pressed) focus-visible:rounded-r-(--split-pressed) data-press:rounded-l-(--btn-h2) data-press:rounded-r-(--split-pressed)"
         )}
       >
         {children}

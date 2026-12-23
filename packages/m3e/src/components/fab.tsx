@@ -31,7 +31,7 @@ const fabVariants = cva(
         default:
           "size-14 rounded-lg [--icon-size:24px] [&_svg:not([class*='size-'])]:size-6",
         md: "size-20 rounded-xl [--icon-size:28px] [&_svg:not([class*='size-'])]:size-7",
-        lg: "size-24 rounded-2xl [--icon-size:32px] [&_svg:not([class*='size-'])]:size-8",
+        lg: "size-24 rounded-2xl [--icon-size:36px] [&_svg:not([class*='size-'])]:size-9",
       },
       lowered: {
         true: "shadow-elevation-1 hover:shadow-elevation-2",
@@ -50,8 +50,8 @@ const extendedFabSizes = {
   sm: "h-14 gap-2 rounded-lg px-4 text-title-medium [&_svg:not([class*='size-'])]:size-6",
   default:
     "h-14 gap-2 rounded-lg px-4 text-title-medium [&_svg:not([class*='size-'])]:size-6",
-  md: "h-20 gap-4 rounded-xl px-6.5 text-title-large [&_svg:not([class*='size-'])]:size-7",
-  lg: "h-24 gap-5 rounded-2xl px-7 text-headline-small [&_svg:not([class*='size-'])]:size-8",
+  md: "h-20 gap-3 rounded-xl px-6.5 text-title-large [&_svg:not([class*='size-'])]:size-7",
+  lg: "h-24 gap-4 rounded-2xl px-7 text-headline-small [&_svg:not([class*='size-'])]:size-9",
 } as const
 
 type FabProps = Omit<ButtonPrimitive.Props, "color"> &
@@ -182,7 +182,7 @@ function ExtendedFab({
       {on && selectedIcon ? selectedIcon : icon}
       <span
         className={cn(
-          "grid transition-[grid-template-columns,opacity] duration-(--md-sys-motion-spring-default-spatial-duration) ease-spatial-default",
+          "grid motion-fab-label",
           collapsed ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr]"
         )}
       >

@@ -177,7 +177,7 @@ function TextField({
               <span
                 className={cn(
                   edge,
-                  "max-w-0 shrink-0 overflow-hidden border-b transition-[max-width] duration-100 group-focus-within/tf:max-w-full group-focus-within/tf:border-b-2",
+                  "max-w-0 shrink-0 overflow-hidden border-b transition-[max-width] motion-spatial-fast group-focus-within/tf:max-w-full group-focus-within/tf:border-b-2",
                   "group-has-[:is(input,textarea):not(:placeholder-shown)]/tf:max-w-full"
                 )}
               >
@@ -217,7 +217,7 @@ function TextField({
           </span>
         )}
         {prefix && (
-          <span className="shrink-0 pl-4 text-on-surface-variant opacity-0 transition-opacity group-focus-within/tf:opacity-100 group-has-[:is(input,textarea):not(:placeholder-shown)]/tf:opacity-100">
+          <span className="shrink-0 pl-4 text-on-surface-variant opacity-0 transition-opacity motion-effects-fast group-focus-within/tf:opacity-100 group-has-[:is(input,textarea):not(:placeholder-shown)]/tf:opacity-100">
             {prefix}
           </span>
         )}
@@ -230,7 +230,7 @@ function TextField({
           <label
             htmlFor={inputId}
             className={cn(
-              "pointer-events-none absolute top-1/2 -translate-y-1/2 overflow-x-clip overflow-y-visible text-body-large text-ellipsis whitespace-nowrap text-on-surface-variant transition-all duration-150 ease-emphasized",
+              "pointer-events-none absolute top-1/2 -translate-y-1/2 overflow-x-clip overflow-y-visible text-body-large text-ellipsis whitespace-nowrap text-on-surface-variant motion-field-label",
               // center glyphs, not the line box (multiline aligns on line 1).
               // Only the inline axis is clipped (for the ellipsis): with the box
               // trimmed to the cap height, clipping both would cut ascenders.
@@ -258,7 +258,7 @@ function TextField({
         )}
 
         {suffix && (
-          <span className="shrink-0 pr-4 text-on-surface-variant opacity-0 transition-opacity group-focus-within/tf:opacity-100 group-has-[:is(input,textarea):not(:placeholder-shown)]/tf:opacity-100">
+          <span className="shrink-0 pr-4 text-on-surface-variant opacity-0 transition-opacity motion-effects-fast group-focus-within/tf:opacity-100 group-has-[:is(input,textarea):not(:placeholder-shown)]/tf:opacity-100">
             {suffix}
           </span>
         )}

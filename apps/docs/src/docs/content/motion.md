@@ -1,6 +1,6 @@
 # Motion
 
-M3E replaces fixed durations with **springs**. Each spring has a speed (fast, default, slow) and a type: **spatial** springs move things (position, size, shape) and may overshoot; **effects** springs change color and opacity and never overshoot.
+M3E defines motion with **springs**. Each spring has a speed (fast, default, slow) and a type: **spatial** springs move things (position, size, shape) and may overshoot; **effects** springs change color and opacity and never overshoot.
 
 ## Utilities
 
@@ -20,26 +20,26 @@ They set `transition-timing-function` and `transition-duration`; add the propert
 </div>
 ```
 
-## How the springs are made
+## How the Web curves are generated
 
-The springs are the values of the Compose `ExpressiveMotionTokens` (stiffness and damping ratio). `bun run gen:tokens` solves each spring and writes it as a CSS `linear()` easing with a matching duration to `packages/m3e/src/styles/m3e.generated.css`. CSS can't animate a real spring, but a sampled one looks the same.
+`bun run gen:tokens` writes the [Material Web conversion table](https://m3.material.io/styles/motion/overview/specs) to `packages/m3e/src/styles/m3e.generated.css`. Each spring role maps to a cubic Bézier curve and duration. CSS transitions do not preserve the velocity of a physical spring when interrupted.
 
 | Spring                        | Expressive        | Standard          |
 | ----------------------------- | ----------------- | ----------------- |
-| Fast spatial                  | 360ms             | 230ms             |
-| Default spatial               | 440ms             | 320ms             |
-| Slow spatial                  | 600ms             | 490ms             |
-| Fast / default / slow effects | 150 / 240 / 330ms | 150 / 240 / 330ms |
+| Fast spatial                  | 350ms             | 350ms             |
+| Default spatial               | 500ms             | 500ms             |
+| Slow spatial                  | 650ms             | 750ms             |
+| Fast / default / slow effects | 150 / 200 / 300ms | 150 / 200 / 300ms |
 
 ## Expressive or standard
 
 The motion scheme is chosen by `data-motion` on `<html>`:
 
 ```tsx
-setTheme({ motion: "standard" }) // less bounce, shorter durations
+setTheme({ motion: "standard" }) // less bounce
 ```
 
-Expressive is the default. Standard has less overshoot and shorter spatial springs, a better fit for dense or data-heavy UI.
+Expressive is the default. Standard has less overshoot, a better fit for dense or data-heavy UI.
 
 ## Reduced motion
 

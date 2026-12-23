@@ -20,7 +20,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
     <RadioPrimitive.Root
       data-slot="radio-group-item"
       className={cn(
-        "group/radio-group-item peer state-layer-circle relative flex aspect-square size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-on-surface-variant transition-shape outline-none state-layer-on-surface",
+        "group/radio-group-item peer state-layer-circle relative flex aspect-square size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-on-surface-variant transition-colors motion-effects-default outline-none state-layer-on-surface data-unchecked:hover:border-on-surface data-unchecked:focus-visible:border-on-surface data-unchecked:data-press:border-on-surface",
         "after:absolute after:-inset-[14px] focus-visible:outline-3 focus-visible:outline-offset-10 focus-visible:outline-secondary",
         "data-checked:border-primary data-checked:state-layer-primary",
         "aria-invalid:border-error",

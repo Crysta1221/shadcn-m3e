@@ -111,8 +111,8 @@ M3E is not M3. Never build a component from memory of the old M3; read the prima
 - **Colors** only through role utilities (`bg-primary-container`, `text-on-surface-variant`, `bg-inverse-surface`…). No hex or raw `rgb()` in components. The shadcn aliases (`bg-background`, `bg-muted`) map onto roles and still work.
 - **Shape.** The corner scale is `rounded-xs … rounded-4xl` (M3 names). Buttons use per-size CSS variables (`--btn-r`, `--btn-r-pressed`, `--btn-r-selected`); never a one-sided `rounded-full` on a pill that must morph, use `--btn-h2` (half the height).
 - **Type** with `text-<role>-<size>` (`text-body-medium`, `text-label-large`, `-emphasized` variants). **Elevation** with `shadow-elevation-0…5`.
-- **Motion** is spring based. Position, size and shape use the spatial springs (`motion-spatial-fast|default|slow`); color and opacity use the effects springs (`motion-effects-*`). Use the generated `--md-sys-motion-spring-*` tokens, not hand-picked cubic-béziers or durations. Honor `prefers-reduced-motion`.
-- **Press state** is the `data-press` attribute, held for at least 225ms, set by `<Ripple />`; do not style `:active`. Put `<Ripple />` inside every interactive control and give it `state-layer` (and `focus-ring` for focus).
+- **Motion** uses the [Material Web conversion table](https://m3.material.io/styles/motion/overview/specs) for spring roles. Position, size and shape use the spatial springs (`motion-spatial-fast|default|slow`); color and opacity use the effects springs (`motion-effects-*`). Use the generated `--md-sys-motion-spring-*` tokens, not hand-picked cubic-béziers or durations. Honor `prefers-reduced-motion`.
+- **Press state** is the `data-press` attribute, set by `<Ripple />` until release, cancellation or focus loss. Only the ripple keeps a 225ms minimum. Do not style `:active`. Put `<Ripple />` inside every interactive control and give it `state-layer` (and `focus-ring` for focus).
 - **Selection.** Toggles swap shape (round ↔ square) when selected; icons of selected items fill (`<Icon fill="auto" />`).
 - **Base UI quirks.** Selected states are `data-pressed` / `data-selected`; the shadcn Tailwind variant `data-selected:` only matches `="true"`, so select/combobox items use `data-[selected]:`.
 - **Known deviations that are intentional:** the text field keeps the older (M3) spec; the snackbar (`sonner.tsx`) is a custom queue implementation with a sonner-style `toast()` API, not a sonner wrapper.
@@ -128,7 +128,7 @@ M3E is not M3. Never build a component from memory of the old M3; read the prima
 ## Verifying
 
 - Run the site (`bun run dev`) and look: the pressed shape morph, ripple, spring timing, dark mode (`.dark` on `<html>`), a narrow window (the docs show a bottom navigation bar under `md`).
-- Measure rather than eyeball: read computed styles and bounding boxes with JavaScript, check that a fast click (30ms) still plays the whole press animation, and sample transitions over time. Screenshots alone mislead (phase, load timing).
+- Measure rather than eyeball: read computed styles and bounding boxes with JavaScript, check that a fast click (30ms) releases the control while its ripple finishes, and sample transitions over time. Screenshots alone mislead (phase, load timing).
 - Run docs pages for every component you touch (`/components/<slug>`) and watch the console.
 
 ## Docs and copy

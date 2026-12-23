@@ -9,6 +9,9 @@ export const meta = {
 export default function Demo() {
   return (
     <>
+      <Button size="icon-xs" variant="tonal" aria-label="Extra small">
+        <Icon name="add" />
+      </Button>
       <Button size="icon" variant="tonal" width="narrow" aria-label="Narrow">
         <Icon name="add" />
       </Button>

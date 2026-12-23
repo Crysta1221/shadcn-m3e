@@ -320,4 +320,13 @@ export const communication: DocEntry[] = [
       },
     ],
   },
+  {
+    slug: "toast",
+    name: "Toast",
+    category: "Communication",
+    icon: "notifications",
+    origin: "shadcn",
+    description: "A temporary notification managed by Base UI.",
+    imports: [{ from: "toast", names: ["Toaster", "toast"] }],
+  },
 ]

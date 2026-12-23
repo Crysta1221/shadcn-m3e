@@ -17,7 +17,7 @@ import { cn } from "@/lib/m3e/cn"
  *   People input chips stay fully rounded in both states.
  */
 const chipVariants = cva(
-  "group/chip state-layer relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-sm px-4 text-label-large whitespace-nowrap text-on-surface-variant focus-ring transition-shape outline-none select-none disabled:pointer-events-none disabled:opacity-38 has-data-[slot=chip-leading]:pl-2 has-data-[slot=chip-trailing]:pr-2 [&_[data-slot=chip-leading]]:text-primary [&>*:not([data-slot=ripple])]:relative",
+  "group/chip state-layer relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm px-4 text-label-large whitespace-nowrap text-on-surface-variant focus-ring transition-shape outline-none select-none disabled:pointer-events-none disabled:opacity-38 has-data-[slot=chip-leading]:pl-2 has-data-[slot=chip-trailing]:pr-2 [&_[data-slot=chip-leading]]:text-primary [&>*:not([data-slot=ripple])]:relative",
   {
     variants: {
       variant: {
@@ -25,8 +25,8 @@ const chipVariants = cva(
         elevated: "bg-surface-container-low shadow-elevation-1",
       },
       size: {
-        default: "[--chip-radius:16px]",
-        md: "h-10 px-5 [--chip-radius:20px] has-data-[slot=chip-leading]:pl-3 has-data-[slot=chip-trailing]:pr-3",
+        default: "my-2 [--chip-radius:16px]",
+        md: "my-1 h-10 px-5 [--chip-radius:20px] has-data-[slot=chip-leading]:pl-3 has-data-[slot=chip-trailing]:pr-3",
         lg: "h-14 px-6 text-title-medium [--chip-radius:28px] has-data-[slot=chip-leading]:pl-4 has-data-[slot=chip-trailing]:pr-4",
       },
     },
@@ -73,7 +73,7 @@ function Chip({
       data-slot="chip"
       className={cn(
         chipVariants({ variant, size }),
-        "text-on-surface",
+        "m3-touch-target min-w-12 text-on-surface",
         className
       )}
       {...props}
@@ -100,7 +100,11 @@ function FilterChip({
       className={cn(
         chipVariants({ variant, size }),
         SELECTED,
-        "group rounded-md [&_[data-slot=chip-leading]]:text-current",
+        // Keep 16dp of leading space without a glyph. With a glyph the compact
+        // arrangement in FilterChipDefaults uses an 8dp inset and a 4dp gap.
+        (!size || size === "default") &&
+          (icon ? "gap-1" : "data-pressed:gap-1"),
+        "group m3-touch-target min-w-12 rounded-md motion-spring-shape data-press:rounded-sm data-press:data-pressed:rounded-sm [&_[data-slot=chip-leading]]:text-current",
         className
       )}
       {...props}
@@ -158,7 +162,7 @@ function InputChip({
       data-selected={selected || undefined}
       className={cn(
         chipVariants({ variant, size }),
-        "cursor-default gap-1 rounded-md before:hidden [&_[data-slot=chip-leading]]:text-current",
+        "cursor-default gap-1 rounded-md motion-spring-shape before:hidden [&_[data-slot=chip-leading]]:text-current",
         (person || selected) && "rounded-(--chip-radius)",
         selected &&
           "border-transparent bg-secondary-container text-on-secondary-container [&_[data-slot=chip-leading]]:text-on-secondary-container",
@@ -174,7 +178,7 @@ function InputChip({
           data-slot="chip-trailing"
           aria-label={removeLabel}
           onClick={onRemove}
-          className="state-layer relative -mr-0.5 inline-grid size-6 cursor-pointer place-items-center rounded-full focus-ring"
+          className="state-layer m3-touch-target relative -mr-0.5 inline-grid size-6 cursor-pointer place-items-center rounded-full focus-ring after:left-[calc(50%-6px)]"
         >
           <Ripple />
           <Icon name="close" size={iconSizeOf(size)} />

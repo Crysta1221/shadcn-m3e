@@ -204,11 +204,12 @@ function TimePicker({
 
   const box = (f: Field) =>
     cn(
-      "grid h-20 w-24 cursor-pointer place-items-center rounded-lg text-display-large tabular-nums focus-ring transition-colors motion-effects-fast outline-none",
+      "grid h-20 w-24 cursor-pointer place-items-center rounded-sm text-display-large tabular-nums focus-ring transition-colors motion-effects-fast outline-none",
       mode === "input" && "h-[72px] text-display-medium",
+      mode === "dial" && hour24 && "w-[114px]",
       field === f
         ? "bg-primary-container text-on-primary-container"
-        : "bg-surface-container-lowest text-on-surface"
+        : "bg-surface-container-highest text-on-surface"
     )
 
   const compact = inline && mode === "scroll"
@@ -371,7 +372,7 @@ function TimePicker({
               role="radiogroup"
               aria-label="AM or PM"
               className={cn(
-                "flex w-13 flex-col gap-2",
+                "flex w-13 flex-col overflow-hidden rounded-sm border border-outline",
                 compact
                   ? "h-24 w-10 pb-2"
                   : mode === "scroll"
@@ -391,10 +392,10 @@ function TimePicker({
                     type="button"
                     onClick={() => setPeriod(p === "PM")}
                     className={cn(
-                      "state-layer relative flex-1 cursor-pointer overflow-hidden text-label-large focus-ring transition-colors motion-effects-fast outline-none",
+                      "state-layer relative flex-1 cursor-pointer overflow-hidden text-title-medium focus-ring transition-colors motion-effects-default outline-none first:border-b first:border-outline",
                       on
-                        ? "rounded-md bg-primary-container text-on-primary-container"
-                        : "rounded-3xl bg-surface-container-lowest text-on-surface"
+                        ? "bg-tertiary-container text-on-tertiary-container"
+                        : "text-on-surface-variant"
                     )}
                   >
                     <Ripple />
@@ -454,21 +455,21 @@ function TimePicker({
             aria-hidden
             className={cn(
               "pointer-events-none absolute top-1/2 left-1/2 size-0",
-              !dragging && "transition-transform motion-spatial-fast"
+              !dragging && "transition-transform motion-spatial-default"
             )}
             style={{ transform: `rotate(${angle}deg)` }}
           >
             <span
               className={cn(
                 "absolute bottom-0 -left-px w-0.5 bg-primary",
-                !dragging && "transition-[height] motion-spatial-fast"
+                !dragging && "transition-[height] motion-spatial-default"
               )}
               style={{ height: selectedRadius }}
             />
             <span
               className={cn(
                 "absolute top-0 left-0 grid place-items-center rounded-full bg-primary",
-                !dragging && "transition-transform motion-spatial-fast"
+                !dragging && "transition-transform motion-spatial-default"
               )}
               style={{
                 width: HANDLE,
@@ -485,7 +486,10 @@ function TimePicker({
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-1/2 size-2 -translate-1/2 rounded-full bg-primary"
           />
-          <div key={field} className="animate-in duration-200 fade-in-0">
+          <div
+            key={field}
+            className="animate-in duration-(--md-sys-motion-spring-default-effects-duration) ease-effects-default fade-in-0"
+          >
             {labels.map((l) => {
               const p = polar(l.angle, l.r)
               const selected =
