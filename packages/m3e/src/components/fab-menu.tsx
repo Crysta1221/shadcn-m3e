@@ -67,12 +67,16 @@ function FabMenu({
   )
 
   React.useEffect(() => {
-    if (!open) return undefined
+    if (!open) return
     const items = ref.current?.querySelectorAll<HTMLElement>(
       '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])'
     )
     items?.[focusLast.current ? items.length - 1 : 0]?.focus()
     focusLast.current = false
+  }, [open])
+
+  React.useEffect(() => {
+    if (!open) return undefined
     const onDown = (e: PointerEvent) => {
       if (!(e.target instanceof Node && ref.current?.contains(e.target)))
         setOpen(false)

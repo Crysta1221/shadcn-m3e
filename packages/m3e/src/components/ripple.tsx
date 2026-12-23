@@ -40,13 +40,9 @@ function isDisabled(el: HTMLElement) {
 
 /** the control a ripple host belongs to */
 function controlOf(host: HTMLElement): HTMLElement | null {
-  let el = host.parentElement
-  // inside a non-interactive part (e.g. a switch handle): use the control
-  if (el && getComputedStyle(el).pointerEvents === "none") {
-    el =
-      el.parentElement?.closest<HTMLElement>("button, a, [role], label") ?? null
-  }
-  return el
+  // Nested indicators name their owner explicitly. A disabled control can
+  // have pointer-events: none at mount and still own future presses.
+  return host.closest<HTMLElement>("[data-ripple-owner]") ?? host.parentElement
 }
 
 // A layout may show one active press. Outgoing ripples can overlap.

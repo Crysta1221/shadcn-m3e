@@ -24,13 +24,13 @@ const CONTENT =
 const toolbarItems = (element: HTMLDivElement) =>
   Array.from(
     element.querySelectorAll<HTMLElement>(
-      'button:not([disabled]):not([aria-disabled="true"]),a[href],input:not([disabled])'
+      'button, a[href], input:not([type="hidden"])'
     )
-  ).filter(
-    (item) =>
-      item.closest('[role="toolbar"]') === element &&
-      !item.closest("[inert],[hidden]")
-  )
+  ).filter((item) => item.closest('[role="toolbar"]') === element)
+
+const available = (item: HTMLElement) =>
+  !item.matches(":disabled") &&
+  !item.closest('[aria-disabled="true"],[inert],[hidden]')
 
 function ToolbarSurface({
   orientation = "horizontal",
@@ -44,18 +44,30 @@ function ToolbarSurface({
     const element = root.current
     if (!element) return undefined
     const update = () => {
-      const controls = toolbarItems(element)
+      const items = toolbarItems(element)
+      const controls = items.filter(available)
       const active =
         controls.find((item) => item === document.activeElement) ??
         controls.find((item) => item.tabIndex === 0) ??
         controls[0]
-      controls.forEach((item) => {
+      items.forEach((item) => {
         item.tabIndex = item === active ? 0 : -1
       })
     }
     update()
     const observer = new MutationObserver(update)
-    observer.observe(element, { childList: true, subtree: true })
+    observer.observe(element, {
+      childList: true,
+      subtree: true,
+      attributeFilter: [
+        "disabled",
+        "aria-disabled",
+        "inert",
+        "hidden",
+        "href",
+        "type",
+      ],
+    })
     return () => observer.disconnect()
   }, [])
   return (
@@ -70,8 +82,11 @@ function ToolbarSurface({
       aria-orientation={orientation}
       onFocusCapture={(event) => {
         onFocusCapture?.(event)
-        toolbarItems(event.currentTarget).forEach((item) => {
-          item.tabIndex = item === document.activeElement ? 0 : -1
+        const items = toolbarItems(event.currentTarget)
+        if (!items.some((item) => item === event.target && available(item)))
+          return
+        items.forEach((item) => {
+          item.tabIndex = item === event.target ? 0 : -1
         })
       }}
       onKeyDown={(event) => {
@@ -82,7 +97,7 @@ function ToolbarSurface({
           event.target.matches('input,textarea,[contenteditable="true"]')
         )
           return
-        const controls = toolbarItems(event.currentTarget)
+        const controls = toolbarItems(event.currentTarget).filter(available)
         const current = controls.findIndex(
           (item) => item === document.activeElement
         )

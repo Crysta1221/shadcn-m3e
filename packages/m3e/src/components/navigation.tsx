@@ -165,6 +165,7 @@ function NavItem({
       },
       {
         ...props,
+        "data-ripple-owner": "",
         "data-active": active || undefined,
       } as React.ComponentProps<"button">
     ),

@@ -32,6 +32,7 @@ function Switch({
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
+      data-ripple-owner=""
       data-size={size}
       className={cn(
         "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-outline bg-surface-container-highest focus-ring transition-shape outline-none",

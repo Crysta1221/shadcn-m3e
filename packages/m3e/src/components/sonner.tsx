@@ -212,7 +212,8 @@ function promise<T>(
       type: "loading",
       description: messages.description,
     })
-  const p = typeof source === "function" ? source() : source
+  const p =
+    typeof source === "function" ? Promise.resolve().then(source) : source
   p.then((result) => {
     if (messages.success === undefined) {
       close(id, "api")
@@ -472,7 +473,7 @@ function Toaster({
     () => true,
     () => false
   )
-  if (!mounted) return null
+  if (!mounted || container === null) return null
 
   const extra = typeof offset === "number" ? `${offset}px` : offset
 

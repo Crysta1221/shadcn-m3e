@@ -178,6 +178,12 @@ function InputChip({
           data-slot="chip-trailing"
           aria-label={removeLabel}
           onClick={onRemove}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" || event.key === "Delete") {
+              event.preventDefault()
+              if (!event.repeat) onRemove()
+            }
+          }}
           className="state-layer m3-touch-target relative -mr-0.5 inline-grid size-6 cursor-pointer place-items-center rounded-full focus-ring after:left-[calc(50%-6px)]"
         >
           <Ripple />
