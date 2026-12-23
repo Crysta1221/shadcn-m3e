@@ -1,6 +1,17 @@
 import { PortalContainer } from "@/components/m3e/portal-container"
-import { Sheet, SheetContent, SheetTitle } from "@/components/m3e/sheet"
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/m3e/drawer"
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetFooter,
+  SheetClose,
+} from "@/components/m3e/sheet"
+import {
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DrawerFooter,
+} from "@/components/m3e/drawer"
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -22,7 +33,36 @@ import {
   useColorMode,
 } from "@/components/m3e/color-mode-provider"
 import { M3eProvider } from "@/components/m3e/m3e-provider"
-import { DialogBody } from "@/components/m3e/dialog"
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/m3e/dialog"
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/m3e/alert-dialog"
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/m3e/popover"
+import {
+  HoverCard,
+  HoverCardTrigger,
+  HoverCardContent,
+} from "@/components/m3e/hover-card"
 import { ExpressiveCarousel } from "@/components/m3e/expressive-carousel"
 import {
   FabMenu,
@@ -44,7 +84,7 @@ import {
   useThemeContext,
 } from "@/components/m3e/m3-theme-provider"
 import { useImageTheme } from "@/components/m3e/use-image-theme"
-import { DatePicker } from "@/components/m3e/date-picker"
+import { DatePicker, DatePickerModal } from "@/components/m3e/date-picker"
 import { DockedToolbar } from "@/components/m3e/toolbar"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/m3e/tabs"
 
@@ -288,8 +328,141 @@ function ConsumerRefs({ triggerKey }: { triggerKey: string }) {
   )
 }
 
+const longText = "Review these details before continuing. ".repeat(50)
+const august = new Date(2026, 7, 14)
 const root = createRoot(document.getElementById("root")!)
 const cases = (value: string) => ({
+  longDialog: (
+    <Dialog key={value} defaultOpen>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Review</DialogTitle>
+          {value === "form" && <input aria-label="Name" />}
+          <DialogDescription>{longText}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose>Done</DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+  longAlert: (
+    <AlertDialog defaultOpen>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Review</AlertDialogTitle>
+          <AlertDialogDescription>{longText}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction>Confirm</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ),
+  embeddedDialog: (
+    <PortalContainer container={document.getElementById("host")}>
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogTitle>Review</DialogTitle>
+          <DialogBody>{longText}</DialogBody>
+          <DialogFooter>
+            <DialogClose>Done</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </PortalContainer>
+  ),
+  modalDate:
+    value === "range" ? (
+      <DatePickerModal
+        key="range"
+        defaultOpen
+        mode="range"
+        value={{ from: august, to: new Date(2026, 7, 31) }}
+      />
+    ) : (
+      <DatePickerModal
+        defaultOpen
+        value={august}
+        locale="en-US"
+        startYear={2030}
+        endYear={2040}
+      />
+    ),
+  longSheet: (
+    <Sheet key={value} defaultOpen>
+      <SheetContent
+        side={
+          value === "top" || value === "left" || value === "bottom"
+            ? value
+            : "right"
+        }
+      >
+        <SheetTitle>Review</SheetTitle>
+        <p>{longText}</p>
+        <SheetFooter>
+          <SheetClose>Done</SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  ),
+  longDrawer: (
+    <Drawer
+      key={value}
+      defaultOpen
+      snapPoints={value === "snap" ? [0.5, 1] : undefined}
+    >
+      <DrawerContent initialFocus={false}>
+        <DrawerTitle>Review</DrawerTitle>
+        <p>{longText}</p>
+        <DrawerFooter>
+          <Button>Save</Button>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  ),
+  anchored: (
+    <Dialog defaultOpen>
+      <DialogContent initialFocus={false}>
+        <DialogTitle>Details</DialogTitle>
+        <Popover>
+          <PopoverTrigger>Show</PopoverTrigger>
+          <PopoverContent>
+            <p>{longText}</p>
+          </PopoverContent>
+        </Popover>
+        <HoverCard>
+          <HoverCardTrigger href="#preview" delay={0}>
+            Preview
+          </HoverCardTrigger>
+          <HoverCardContent>{longText}</HoverCardContent>
+        </HoverCard>
+      </DialogContent>
+    </Dialog>
+  ),
+  shortFab: (
+    <div
+      key={value}
+      dir={value}
+      style={{
+        position: "fixed",
+        zIndex: 1,
+        bottom: 0,
+        insetInlineEnd: 0,
+        padding: 16,
+      }}
+    >
+      <FabMenu>
+        <FabMenuTrigger />
+        <FabMenuContent>
+          {Array.from({ length: 6 }, (_, i) => (
+            <FabMenuItem key={i}>Create item {i + 1}</FabMenuItem>
+          ))}
+        </FabMenuContent>
+      </FabMenu>
+    </div>
+  ),
   actions: <Actions />,
   inputs: <Inputs />,
   time: <Time key={value} hour24={value === "24"} />,

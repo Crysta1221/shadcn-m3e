@@ -26,8 +26,8 @@ function useDrawer() {
 
 function Drawer({
   modal = true,
-  showSwipeHandle = false,
   snapPoints,
+  showSwipeHandle = snapPoints != null && snapPoints.length > 1,
   swipeDirection = "down",
   ...props
 }: DrawerPrimitive.Root.Props & {
@@ -163,7 +163,7 @@ function DrawerContent({
           <DrawerPrimitive.Content
             data-slot="drawer-content"
             className={cn(
-              "flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity motion-effects-default select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-nested-drawer-swiping/drawer-popup:duration-0 group-data-swiping/drawer-popup:select-none"
+              "flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-[inherit] transition-opacity motion-effects-default select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-nested-drawer-swiping/drawer-popup:duration-0 group-data-swiping/drawer-popup:select-none"
             )}
           >
             {children}

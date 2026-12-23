@@ -38,7 +38,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 flex w-72 motion-popup flex-col gap-4 rounded-lg bg-surface-container p-4 text-body-medium text-on-surface-variant shadow-elevation-2 outline-hidden",
+            "z-50 flex max-h-(--available-height) w-72 max-w-(--available-width) motion-popup flex-col gap-4 overflow-y-auto rounded-lg bg-surface-container p-4 text-body-medium text-on-surface-variant shadow-elevation-2 outline-hidden",
             className
           )}
           {...props}

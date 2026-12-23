@@ -89,17 +89,18 @@ function YearList({
   onCancel: () => void
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
+  const initialYear = Math.max(start, Math.min(selected, end))
   React.useEffect(() => {
-    const selectedYear = ref.current?.querySelector<HTMLElement>(
-      "[data-selected-year]"
+    const option = ref.current?.querySelector<HTMLElement>(
+      '[role="option"][tabindex="0"]'
     )
-    selectedYear?.scrollIntoView({ block: "center" })
-    selectedYear?.focus({ preventScroll: true })
+    option?.scrollIntoView({ block: "center" })
+    option?.focus({ preventScroll: true })
   }, [])
   const years = Array.from({ length: end - start + 1 }, (_, i) => start + i)
 
   return (
-    <ScrollArea className="h-72">
+    <ScrollArea className="h-72 min-h-24">
       <div
         ref={ref}
         role="listbox"
@@ -154,7 +155,7 @@ function YearList({
             key={year}
             role="option"
             aria-selected={year === selected}
-            tabIndex={year === selected ? 0 : -1}
+            tabIndex={year === initialYear ? 0 : -1}
             data-selected-year={year === selected ? "" : undefined}
             variant={year === selected ? "filled" : "text"}
             className={cn(
@@ -317,10 +318,10 @@ function PickerBody({
   } as const
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
-          "flex flex-col justify-between pt-4 pr-3 pb-3 pl-6",
+          "flex shrink-0 flex-col justify-between pt-4 pr-3 pb-3 pl-6",
           isRange ? "h-32" : "h-[120px]"
         )}
       >
@@ -351,115 +352,121 @@ function PickerBody({
           </Button>
         </div>
       </div>
-      <div className="h-px bg-outline-variant" />
+      <div className="h-px shrink-0 bg-outline-variant" />
 
-      {view === "calendar" ? (
-        <>
-          <div className="flex h-12 items-center justify-between pr-3 pl-3">
-            <Button
-              ref={yearTrigger}
-              variant="text"
-              size="sm"
-              aria-expanded={years}
-              className="text-on-surface-variant"
-              onClick={() => setYears((y) => !y)}
-            >
-              {month.toLocaleDateString(locale, {
-                month: "long",
-                year: "numeric",
-              })}
-              <Icon
-                name="arrow_drop_down"
-                className={cn(
-                  "transition-transform motion-spatial-fast",
-                  years && "rotate-180"
-                )}
+      <div
+        data-slot="date-picker-content"
+        className="flex min-h-40 flex-1 flex-col overflow-y-auto"
+      >
+        {view === "calendar" ? (
+          <>
+            <div className="flex h-12 shrink-0 items-center justify-between pr-3 pl-3">
+              <Button
+                ref={yearTrigger}
+                variant="text"
+                size="sm"
+                aria-expanded={years}
+                className="text-on-surface-variant"
+                onClick={() => setYears((y) => !y)}
+              >
+                {month.toLocaleDateString(locale, {
+                  month: "long",
+                  year: "numeric",
+                })}
+                <Icon
+                  name="arrow_drop_down"
+                  className={cn(
+                    "transition-transform motion-spatial-fast",
+                    years && "rotate-180"
+                  )}
+                />
+              </Button>
+              {!years && (
+                <div className="flex">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Previous month"
+                    className="text-on-surface-variant"
+                    onClick={() => setMonth((m) => addMonths(m, -1))}
+                  >
+                    <Icon name="chevron_left" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Next month"
+                    className="text-on-surface-variant"
+                    onClick={() => setMonth((m) => addMonths(m, 1))}
+                  >
+                    <Icon name="chevron_right" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            {years ? (
+              <YearList
+                selected={month.getFullYear()}
+                start={startYear}
+                end={endYear}
+                onCancel={() => {
+                  setYears(false)
+                  yearTrigger.current?.focus()
+                }}
+                onSelect={(y) => {
+                  setMonth(new Date(y, month.getMonth(), 1))
+                  yearTrigger.current?.focus()
+                  setYears(false)
+                }}
               />
-            </Button>
-            {!years && (
-              <div className="flex">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Previous month"
-                  className="text-on-surface-variant"
-                  onClick={() => setMonth((m) => addMonths(m, -1))}
-                >
-                  <Icon name="chevron_left" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Next month"
-                  className="text-on-surface-variant"
-                  onClick={() => setMonth((m) => addMonths(m, 1))}
-                >
-                  <Icon name="chevron_right" />
-                </Button>
-              </div>
+            ) : isRange ? (
+              <Calendar
+                {...calendarProps}
+                mode="range"
+                selected={range}
+                onSelect={setRange}
+              />
+            ) : (
+              <Calendar
+                {...calendarProps}
+                mode="single"
+                required
+                selected={single}
+                onSelect={setSingle}
+              />
             )}
-          </div>
-          {years ? (
-            <YearList
-              selected={month.getFullYear()}
-              start={startYear}
-              end={endYear}
-              onCancel={() => {
-                setYears(false)
-                yearTrigger.current?.focus()
-              }}
-              onSelect={(y) => {
-                setMonth(new Date(y, month.getMonth(), 1))
-                yearTrigger.current?.focus()
-                setYears(false)
-              }}
-            />
-          ) : isRange ? (
-            <Calendar
-              {...calendarProps}
-              mode="range"
-              selected={range}
-              onSelect={setRange}
-            />
-          ) : (
-            <Calendar
-              {...calendarProps}
-              mode="single"
-              required
-              selected={single}
-              onSelect={setSingle}
-            />
-          )}
-        </>
-      ) : (
-        <div className="flex flex-col gap-4 px-6 py-6">
-          <TextField
-            label={isRange ? "Start date" : "Date"}
-            placeholder="mm/dd/yyyy"
-            supportingText="mm/dd/yyyy"
-            inputMode="numeric"
-            ref={firstField}
-            value={texts[0]}
-            error={!!startError}
-            errorText={startError}
-            onChange={(e) => type(0, e.target.value)}
-          />
-          {isRange && (
+          </>
+        ) : (
+          <div className="flex flex-col gap-4 px-6 py-6">
             <TextField
-              label="End date"
+              label={isRange ? "Start date" : "Date"}
               placeholder="mm/dd/yyyy"
               supportingText="mm/dd/yyyy"
               inputMode="numeric"
-              value={texts[1]}
-              error={!!endError || backwards}
-              errorText={backwards ? "End date is before the start." : endError}
-              onChange={(e) => type(1, e.target.value)}
+              ref={firstField}
+              value={texts[0]}
+              error={!!startError}
+              errorText={startError}
+              onChange={(e) => type(0, e.target.value)}
             />
-          )}
-        </div>
-      )}
-
-      <div className="flex justify-end gap-2 px-6 pt-2 pb-6">
+            {isRange && (
+              <TextField
+                label="End date"
+                placeholder="mm/dd/yyyy"
+                supportingText="mm/dd/yyyy"
+                inputMode="numeric"
+                value={texts[1]}
+                error={!!endError || backwards}
+                errorText={
+                  backwards ? "End date is before the start." : endError
+                }
+                onChange={(e) => type(1, e.target.value)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 justify-end gap-2 px-6 pt-2 pb-6">
         <DialogClose render={<Button variant="text" />}>Cancel</DialogClose>
         <Button
           variant="text"
@@ -474,7 +481,7 @@ function PickerBody({
           OK
         </Button>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -512,7 +519,7 @@ function DatePickerModal(props: DatePickerModalProps) {
       {trigger && <DialogTrigger render={trigger} />}
       <DialogContent
         showCloseButton={false}
-        className="w-[360px] max-w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[360px]"
+        className="w-[360px] max-w-[calc(100%-2rem)] gap-0 p-0 sm:max-w-[360px]"
       >
         <PickerBody
           mode={rest.mode ?? "single"}

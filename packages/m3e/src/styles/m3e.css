@@ -656,6 +656,12 @@
   }
 }
 
+/* Keep the 24dp margins relative to the portal's containing block, which
+   can be shorter than the viewport in an embedded preview. */
+@utility m3-dialog-bounds {
+  max-height: calc(100% - 3rem);
+}
+
 @utility motion-dialog {
   transition:
     opacity var(--md-sys-motion-spring-default-effects-duration)

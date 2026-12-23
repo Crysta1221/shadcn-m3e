@@ -6,6 +6,7 @@ import { cn } from "@/lib/m3e/cn"
 import { CloseIcon } from "@/components/m3e/symbols"
 
 import { Button } from "@/components/m3e/button"
+import { dialogInitialFocus } from "@/components/m3e/dialog-initial-focus"
 import { usePortalContainer } from "@/components/m3e/portal-container"
 
 /*
@@ -80,17 +81,19 @@ function DialogContent({
   showCloseButton?: boolean
 }) {
   const fullscreen = variant === "fullscreen"
+  const portal = React.useRef<HTMLDivElement>(null)
   return (
-    <DialogPortal>
+    <DialogPortal ref={portal}>
       {!fullscreen && <DialogOverlay />}
       <DialogPrimitive.Popup
+        initialFocus={(type) => dialogInitialFocus(portal.current, type)}
         data-slot="dialog-content"
         data-variant={variant}
         className={cn(
           "group/dialog fixed z-50 flex motion-dialog flex-col text-body-medium text-on-surface-variant outline-none",
           fullscreen
             ? "inset-0 bg-surface-container-high"
-            : "top-1/2 left-1/2 max-h-[calc(100%-3rem)] w-full max-w-[min(calc(100%-3rem),560px,28rem)] min-w-[280px] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl bg-surface-container-high p-6 shadow-elevation-3",
+            : "top-1/2 left-1/2 m3-dialog-bounds w-full max-w-[min(calc(100%-3rem),560px,28rem)] min-w-[280px] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl bg-surface-container-high p-6 shadow-elevation-3",
           className
         )}
         {...props}

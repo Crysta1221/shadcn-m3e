@@ -303,6 +303,7 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
     "registryDependencies": [
       "button",
       "cn",
+      "dialog-initial-focus",
       "portal-container",
       "styles"
     ],
@@ -834,6 +835,19 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
       }
     ]
   },
+  "dialog-initial-focus": {
+    "title": "Dialog Initial Focus",
+    "type": "registry:lib",
+    "dependencies": [],
+    "registryDependencies": [],
+    "icons": [],
+    "files": [
+      {
+        "path": "src/components/m3e/dialog-initial-focus.ts",
+        "target": "@components/m3e/dialog-initial-focus.ts"
+      }
+    ]
+  },
   "dialog": {
     "title": "Dialog",
     "type": "registry:ui",
@@ -843,6 +857,7 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
     "registryDependencies": [
       "button",
       "cn",
+      "dialog-initial-focus",
       "icon",
       "portal-container",
       "styles"
@@ -1616,6 +1631,7 @@ export const REGISTRY_META: Record<string, RegistryMeta> = {
     "registryDependencies": [
       "button",
       "cn",
+      "dialog-initial-focus",
       "icon",
       "portal-container",
       "styles"

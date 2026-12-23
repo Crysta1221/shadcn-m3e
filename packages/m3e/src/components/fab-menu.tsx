@@ -71,6 +71,66 @@ function FabMenu({
     [onOpenChange]
   )
 
+  React.useLayoutEffect(() => {
+    const root = ref.current
+    const menu = root?.querySelector<HTMLElement>('[role="menu"]')
+    if (!open || !root || !menu) return undefined
+
+    // Positioned wrappers can be as small as the FAB. Only clipping
+    // ancestors limit how far the stack can extend above it.
+    const clips: HTMLElement[] = []
+    for (
+      let el = root.parentElement;
+      el && el !== document.documentElement;
+      el = el.parentElement
+    ) {
+      if (
+        ["hidden", "clip", "scroll", "auto"].includes(
+          getComputedStyle(el).overflowY
+        )
+      )
+        clips.push(el)
+    }
+    const measure = () => {
+      const anchor = Math.min(
+        root.getBoundingClientRect().top,
+        trigger.current?.getBoundingClientRect().top ?? Infinity
+      )
+      const top = Math.max(
+        0,
+        ...clips.map((el) => el.getBoundingClientRect().top + el.clientTop)
+      )
+      menu.style.maxHeight = `${Math.max(0, anchor - top)}px`
+
+      // Keep the ring inside the scrollport without scrolling a host page.
+      const item = menu.querySelector<HTMLElement>('[role="menuitem"]:focus')
+      if (!item) return
+      const padding = parseFloat(getComputedStyle(menu).paddingTop)
+      const first = item.offsetTop - padding
+      const last =
+        item.offsetTop + item.offsetHeight + padding - menu.clientHeight
+      if (menu.scrollTop > first) menu.scrollTop = first
+      else if (menu.scrollTop < last) menu.scrollTop = last
+    }
+    const onScroll = (event: Event) => {
+      if (
+        event.target === document ||
+        (event.target instanceof Element && event.target.contains(root))
+      )
+        measure()
+    }
+    const observer = new ResizeObserver(measure)
+    clips.forEach((el) => observer.observe(el))
+    measure()
+    window.addEventListener("resize", measure)
+    window.addEventListener("scroll", onScroll, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", measure)
+      window.removeEventListener("scroll", onScroll, true)
+    }
+  }, [open])
+
   React.useEffect(() => {
     if (!open) return
     const items = ref.current?.querySelectorAll<HTMLElement>(
@@ -221,7 +281,7 @@ function FabMenuTrigger({
   )
 }
 
-/** the stack of items; sits above the trigger, right-aligned */
+/** The stack sits above the trigger, aligned to its inline end by default. */
 function FabMenuContent({
   className,
   children,
@@ -271,8 +331,9 @@ function FabMenuContent({
       data-slot="fab-menu-content"
       data-open={open || undefined}
       className={cn(
-        "absolute bottom-full mb-2 flex flex-col gap-1",
-        align === "end" ? "right-0 items-end" : "left-0 items-start",
+        // Keep the 8dp gap and room for focus rings inside the scrollport.
+        "absolute bottom-full flex scroll-py-2 flex-col gap-1 overflow-y-auto p-2 transition-none",
+        align === "end" ? "inset-e-0 items-end" : "inset-s-0 items-start",
         !open && "pointer-events-none",
         className
       )}
@@ -315,7 +376,7 @@ function FabMenuItem({
         setOpen(false)
       }}
       className={cn(
-        "state-layer relative inline-flex h-14 cursor-pointer items-center gap-2 overflow-hidden rounded-full bg-primary-container px-6 text-title-medium whitespace-nowrap text-on-primary-container shadow-elevation-3 focus-ring outline-none",
+        "state-layer relative inline-flex h-14 shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-full bg-primary-container px-6 text-title-medium whitespace-nowrap text-on-primary-container shadow-elevation-3 focus-ring outline-none",
         "motion-scale-fade motion-safe:[transition-delay:calc(var(--i,0)*35ms)]",
         open
           ? "translate-y-0 scale-100 opacity-100"

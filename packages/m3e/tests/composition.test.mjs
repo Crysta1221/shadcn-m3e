@@ -47,6 +47,245 @@ async function fixture(t) {
   return { page, render }
 }
 
+async function smallViewport(t) {
+  const result = await fixture(t)
+  await result.page.setViewportSize({ width: 360, height: 480 })
+  await result.page.emulateMedia({ reducedMotion: "reduce" })
+  return result
+}
+
+async function scrollToEnd(surface) {
+  await surface.waitFor()
+  const scrolled = await surface.evaluate(async (el) => {
+    await document.fonts.ready
+    await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+    const rect = el.getBoundingClientRect()
+    if (
+      rect.top < 0 ||
+      rect.bottom > innerHeight ||
+      getComputedStyle(el).overflowY !== "auto"
+    )
+      return false
+    el.scrollTop = el.scrollHeight
+    return el.scrollTop > 0
+  })
+  assert.ok(scrolled, `${surface} should fit the viewport and scroll`)
+}
+
+// Check before click() can scroll a clipped action into view for us.
+async function reachable(action) {
+  assert.ok(
+    await action.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return el.contains(
+        document.elementFromPoint(x + width / 2, y + height / 2)
+      )
+    }),
+    String(action)
+  )
+}
+
+async function opensAtTop(popup) {
+  await popup.and(popup.page().locator(":focus")).waitFor()
+  assert.equal(await popup.evaluate((el) => el.scrollTop), 0)
+  await reachable(popup.getByText("Review", { exact: true }))
+}
+
+void test("centered dialogs scroll long descriptions and leave embedded bodies in charge of dividers", async (t) => {
+  const { page, render } = await smallViewport(t)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px"
+  })
+  await render("longDialog")
+  const dialog = page.getByRole("dialog")
+  await opensAtTop(dialog)
+  await scrollToEnd(dialog)
+  const done = page.getByText("Done")
+  await reachable(done)
+  await done.click()
+  await dialog.waitFor({ state: "detached" })
+
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ""
+  })
+  await render("longDialog", "form")
+  await page.locator("input:focus").waitFor()
+  await page.keyboard.press("Escape")
+  await dialog.waitFor({ state: "detached" })
+  await render("longAlert")
+  const alert = page.getByRole("alertdialog")
+  await opensAtTop(alert)
+  await scrollToEnd(alert)
+  await reachable(page.getByText("Confirm"))
+  await reachable(page.getByText("Cancel"))
+  await page.getByText("Confirm").click()
+  await page.getByText("Cancel").click()
+  await alert.waitFor({ state: "detached" })
+
+  await page.locator("#host").evaluate((el) => {
+    el.style.height = "360px"
+  })
+  await render("embeddedDialog")
+  const body = page.locator('[data-slot="dialog-body"]')
+  await page.locator("[data-more-below]").waitFor()
+  await scrollToEnd(body)
+  await page.locator("[data-more-above]:not([data-more-below])").waitFor()
+  assert.equal(await dialog.evaluate((el) => el.offsetHeight), 360 - 48)
+  await reachable(done)
+})
+
+void test("six-week and range pickers pin actions and focus an available year", async (t) => {
+  const { page, render } = await smallViewport(t)
+  const ok = page.getByText("OK", { exact: true })
+  const cancel = page.getByText("Cancel")
+  await render("modalDate")
+  await reachable(ok)
+  await reachable(cancel)
+  const month = page.getByRole("button", { name: /August 2026/ })
+  await scrollToEnd(page.locator('[data-slot="date-picker-content"]'))
+  await reachable(page.getByRole("button", { name: /August 31/ }))
+  await reachable(ok)
+  await month.click()
+  const year = page
+    .locator('[role="option"][tabindex="0"]:focus')
+    .filter({ hasText: "2030" })
+  await year.waitFor()
+  for (const [width, height, font] of [
+    [360, 480, 32],
+    [640, 280, 16],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size + "px"
+    }, font)
+    await year.scrollIntoViewIfNeeded()
+    await reachable(year)
+    for (const slot of ["date-picker-content", "scroll-area-viewport"]) {
+      assert.ok(
+        await page
+          .locator(`[data-slot="${slot}"]`)
+          .evaluate((el) => el.clientHeight > 0)
+      )
+    }
+  }
+  await cancel.click()
+  await page.getByRole("dialog").waitFor({ state: "detached" })
+
+  await page.setViewportSize({ width: 360, height: 480 })
+  await render("modalDate", "range")
+  await reachable(ok)
+  await page.getByLabel("Switch to text input").click()
+  await page.getByRole("textbox").last().focus()
+  await reachable(cancel)
+  await reachable(ok)
+  await ok.click()
+  await page.getByRole("dialog").waitFor({ state: "detached" })
+})
+
+void test("each sheet edge scrolls long content to its footer", async (t) => {
+  const { page, render } = await smallViewport(t)
+  for (const side of ["right", "top", "left", "bottom"]) {
+    await render("longSheet", side)
+    const popup = page.locator(
+      `[data-slot="sheet-content"][data-side="${side}"]`
+    )
+    await opensAtTop(popup)
+    await scrollToEnd(popup)
+    const done = page.getByText("Done")
+    await reachable(done)
+    await done.click()
+    await popup.waitFor({ state: "detached" })
+  }
+})
+
+void test("drawer content scrolls to its footer and swipes down from the top edge", async (t) => {
+  const { page, render } = await smallViewport(t)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+  await render("longDrawer")
+  const content = page.locator('[data-slot="drawer-content"]')
+  await scrollToEnd(content)
+  await reachable(page.getByText("Save"))
+  await page.getByText("Save").click()
+  await content.evaluate((el) => el.scrollTo(0, 0))
+  async function swipe(start, distance) {
+    for (let i = 0; i <= 12; i++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: i ? "touchMove" : "touchStart",
+        touchPoints: [{ x: 180, y: start + (i * distance) / 12 }],
+      })
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+  }
+  await swipe(160, 300)
+  await content.waitFor({ state: "detached" })
+  await render("longDrawer", "snap")
+  const handle = page.locator('[data-slot="drawer-swipe-handle"]')
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-slot="drawer-swipe-handle"]')
+        ?.getBoundingClientRect().top ===
+      innerHeight / 2
+  )
+  const { y, height } = await handle.boundingBox()
+  await swipe(y + height / 2, -180)
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-slot="drawer-popup"]')
+        .getBoundingClientRect().bottom <= innerHeight
+  )
+  await scrollToEnd(content)
+  await reachable(page.getByText("Save"))
+  await page.getByText("Save").click()
+})
+
+void test("anchored cards in a modal and six FAB actions stay reachable in short viewports", async (t) => {
+  const { page, render } = await smallViewport(t)
+  await render("anchored")
+  await page.getByText("Show").click()
+  const popover = page.locator('[data-slot="popover-content"]')
+  await scrollToEnd(popover)
+  await page.keyboard.press("Escape")
+  await popover.waitFor({ state: "detached" })
+  await page.getByText("Preview").hover()
+  await scrollToEnd(page.locator('[data-slot="hover-card-content"]'))
+
+  for (const dir of ["ltr", "rtl"]) {
+    await page.setViewportSize({ width: 640, height: 320 })
+    await render("shortFab", dir)
+    const trigger = page.locator(
+      `[dir="${dir}"] [data-slot="fab-menu-trigger"]`
+    )
+    await trigger.click()
+    const menu = page.getByRole("menu")
+    const focused = page.locator('[role="menuitem"]:focus')
+    await focused.filter({ hasText: "Create item 1" }).waitFor()
+    assert.equal(await menu.evaluate((el) => el.scrollTop), 0)
+    const { x, y, width, height } = await menu.boundingBox()
+    assert.ok(x >= 0 && x + width <= 640 && y >= 0 && height >= 112)
+    await reachable(trigger)
+    await page.keyboard.press("End")
+    const last = focused.filter({ hasText: "Create item 6" })
+    await reachable(last)
+    await page.setViewportSize({ width: 640, height: 240 })
+    await page.waitForFunction(
+      (old) => document.querySelector('[role="menu"]').clientHeight < old,
+      height
+    )
+    await reachable(last)
+    await page.keyboard.press("Home")
+    await reachable(focused.filter({ hasText: "Create item 1" }))
+    await page.keyboard.press("Escape")
+    await menu.waitFor({ state: "hidden" })
+    assert.ok(await trigger.evaluate((el) => el.matches(":focus")))
+  }
+})
+
 function runBun(code) {
   return execFileSync("bun", ["-e", code], {
     cwd: "packages/m3e",
