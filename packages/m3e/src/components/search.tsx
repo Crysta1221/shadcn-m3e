@@ -58,6 +58,7 @@ function SearchView({
   className,
   children,
   "aria-label": ariaLabel = "Search",
+  ref: forwardedRef,
   ...props
 }: SearchViewProps) {
   const [innerValue, setInnerValue] = React.useState("")
@@ -65,6 +66,7 @@ function SearchView({
   const value = valueProp ?? innerValue
   const open = openProp ?? innerOpen
   const ref = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(forwardedRef, () => ref.current!, [])
   const input = React.useRef<HTMLInputElement>(null)
   const listId = React.useId()
   const [activeId, setActiveId] = React.useState<string | null>(null)

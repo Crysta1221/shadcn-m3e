@@ -17,7 +17,7 @@ type FabMenuContextValue = {
   open: boolean
   setOpen: (open: boolean) => void
   count: React.RefObject<number>
-  trigger: React.RefObject<HTMLButtonElement | null>
+  setTrigger: (node: HTMLButtonElement | null) => void
   openAt: (last: boolean) => void
   menuId: string
 }
@@ -41,13 +41,18 @@ function FabMenu({
   onOpenChange,
   className,
   children,
+  ref: forwardedRef,
   ...props
 }: FabMenuProps) {
   const [inner, setInner] = React.useState(defaultOpen)
   const open = openProp ?? inner
   const ref = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(forwardedRef, () => ref.current!, [])
   const count = React.useRef(0)
   const trigger = React.useRef<HTMLButtonElement>(null)
+  const setTrigger = React.useCallback((node: HTMLButtonElement | null) => {
+    trigger.current = node
+  }, [])
   const focusLast = React.useRef(false)
   const menuId = React.useId()
 
@@ -106,7 +111,7 @@ function FabMenu({
         open,
         setOpen,
         count,
-        trigger,
+        setTrigger,
         openAt: (last) => {
           focusLast.current = last
           setOpen(true)
@@ -138,12 +143,30 @@ function FabMenuTrigger({
   children,
   onClick,
   onKeyDown,
+  ref,
   ...props
 }: FabMenuTriggerProps) {
-  const { open, setOpen, trigger, openAt, menuId } = useFabMenu()
+  const { open, setOpen, setTrigger, openAt, menuId } = useFabMenu()
+  // Base UI can replace the rendered button without remounting the trigger.
+  const triggerRef = React.useCallback(
+    (node: HTMLButtonElement | null) => {
+      setTrigger(node)
+      if (typeof ref !== "function") {
+        if (ref) ref.current = node
+        return undefined
+      }
+      const cleanup = ref(node)
+      if (typeof cleanup !== "function") return undefined
+      return () => {
+        setTrigger(null)
+        cleanup()
+      }
+    },
+    [ref, setTrigger]
+  )
   return (
     <ButtonPrimitive
-      ref={trigger}
+      ref={triggerRef}
       data-slot="fab-menu-trigger"
       aria-expanded={open}
       aria-haspopup="menu"

@@ -158,10 +158,17 @@ function show(
   return id
 }
 
+// A callback can replace or dismiss its own snackbar before React commits.
+function isCurrent(uid: number, revision: number) {
+  const { current } = state
+  return (
+    current?.uid === uid && current.revision === revision && !current.closing
+  )
+}
+
 function close(id: SnackbarId, reason: DismissReason) {
   const { current, queue } = state
-  if (current && current.id === id) {
-    if (current.closing) return
+  if (current && current.id === id && !current.closing) {
     emit({ current: { ...current, closing: true }, queue })
     if (reason === "timeout") current.onAutoClose?.(id)
     else current.onDismiss?.(id, reason)
@@ -190,7 +197,8 @@ function dismiss(id?: SnackbarId) {
   const { current, queue } = state
   emit({ current, queue: [] })
   queue.forEach((q) => q.onDismiss?.(q.id, "api"))
-  if (current) close(current.id, "api")
+  if (current && isCurrent(current.uid, current.revision))
+    close(current.id, "api")
 }
 
 interface PromiseMessages<T> {
@@ -289,7 +297,8 @@ function SnackbarView({
   hostDuration: number
   hostCloseButton: boolean
 }) {
-  const { id, closing, revision } = data
+  const { id, uid, revision, closing } = data
+  const surface = React.useRef<HTMLDivElement>(null)
   const duration = data.duration ?? (data.action ? Infinity : hostDuration)
   const showClose = data.closeButton ?? hostCloseButton
 
@@ -310,7 +319,6 @@ function SnackbarView({
   const remaining = React.useRef(duration)
   const startedAt = React.useRef(0)
   const timer = React.useRef<number | undefined>(undefined)
-  const holds = React.useRef(0)
 
   const stop = React.useCallback(() => {
     if (timer.current === undefined) return
@@ -319,37 +327,35 @@ function SnackbarView({
     remaining.current -= Date.now() - startedAt.current
   }, [])
   const start = React.useCallback(() => {
-    if (!Number.isFinite(remaining.current) || timer.current !== undefined)
+    // Replacing a focused action can remove it without a blur event.
+    const node = surface.current
+    if (
+      closing ||
+      !node ||
+      node.matches(":hover") ||
+      node.matches(":focus-within") ||
+      !Number.isFinite(remaining.current) ||
+      timer.current !== undefined
+    )
       return
     startedAt.current = Date.now()
     timer.current = window.setTimeout(
       () => {
         timer.current = undefined
-        close(id, "timeout")
+        if (isCurrent(uid, revision)) close(id, "timeout")
       },
       Math.max(0, remaining.current)
     )
-  }, [id])
+  }, [closing, uid, revision, id])
 
   React.useEffect(() => {
     remaining.current = duration
-    if (!closing && holds.current === 0) start()
+    start()
     return () => {
       if (timer.current !== undefined) window.clearTimeout(timer.current)
       timer.current = undefined
     }
-    // `revision` is not read above on purpose: an update restarts the clock
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revision, duration, closing, start])
-
-  const hold = () => {
-    holds.current += 1
-    stop()
-  }
-  const release = () => {
-    holds.current = Math.max(0, holds.current - 1)
-    if (holds.current === 0 && !closing) start()
-  }
+  }, [duration, start])
 
   /* leave: when the fade has finished (or a fallback), let the next one in */
   React.useEffect(() => {
@@ -363,14 +369,16 @@ function SnackbarView({
 
   return (
     <div
+      ref={surface}
+      inert={closing}
       data-slot="snackbar"
       data-state={open ? "open" : "closed"}
       data-type={data.type}
       role={data.type === "error" ? "alert" : undefined}
-      onMouseEnter={hold}
-      onMouseLeave={release}
-      onFocus={hold}
-      onBlur={release}
+      onMouseEnter={stop}
+      onMouseLeave={start}
+      onFocus={stop}
+      onBlur={start}
       onTransitionEnd={(e) => {
         if (
           closing &&
@@ -419,8 +427,10 @@ function SnackbarView({
               data-slot="snackbar-action"
               className="px-3 text-inverse-primary"
               onClick={(e) => {
+                if (!isCurrent(uid, revision)) return
                 data.action?.onClick?.(e)
-                if (!e.defaultPrevented) close(id, "action")
+                if (!e.defaultPrevented && isCurrent(uid, revision))
+                  close(id, "action")
               }}
             >
               {data.action.label}
@@ -436,7 +446,9 @@ function SnackbarView({
                 "text-inverse-on-surface",
                 data.action ? "" : "mr-1"
               )}
-              onClick={() => close(id, "close")}
+              onClick={() => {
+                if (isCurrent(uid, revision)) close(id, "close")
+              }}
             >
               <CloseIcon aria-hidden="true" />
             </Button>

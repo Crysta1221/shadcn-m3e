@@ -37,11 +37,13 @@ function ExpressiveCarousel({
   gap = 8,
   className,
   children,
+  ref,
   ...props
 }: CarouselProps) {
   const items = React.Children.toArray(children)
   const count = items.length
   const rootRef = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(ref, () => rootRef.current!, [])
   const nodes = React.useRef<(HTMLDivElement | null)[]>([])
   const [width, setWidth] = React.useState(0)
 

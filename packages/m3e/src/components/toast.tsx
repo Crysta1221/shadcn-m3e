@@ -134,10 +134,7 @@ function ToastClose({
       data-slot="toast-close"
       aria-label="Close toast"
       render={render}
-      className={cn(
-        "relative shrink-0 text-inverse-on-surface after:absolute after:-inset-2 after:content-['']",
-        className
-      )}
+      className={cn("relative shrink-0 text-inverse-on-surface", className)}
       {...props}
     >
       {children ?? <CloseIcon aria-hidden="true" />}

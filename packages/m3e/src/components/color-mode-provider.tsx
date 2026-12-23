@@ -101,11 +101,12 @@ export function ColorModeProvider({
   disableTransitionOnChange = true,
   toggleKey = "d",
 }: ColorModeProviderProps) {
-  const [mode, setModeState] = React.useState<ColorMode>(() =>
-    readMode(storageKey, defaultMode)
-  )
+  // Hydrate with the same snapshot as the server. Leave the pre-paint class
+  // alone until the browser preference has been read.
+  const [preference, setModeState] = React.useState<ColorMode | null>(null)
+  const mode = preference ?? defaultMode
   const [resolvedMode, setResolvedMode] = React.useState<ResolvedColorMode>(
-    () => resolve(mode)
+    defaultMode === "dark" ? "dark" : "light"
   )
 
   const setMode = React.useCallback(
@@ -116,10 +117,11 @@ export function ColorModeProvider({
     [storageKey]
   )
 
-  const toggleMode = React.useCallback(
-    () => setMode(opposite(resolve(mode))),
-    [mode, setMode]
-  )
+  const toggleMode = React.useCallback(() => {
+    // A child's layout effect can toggle before this provider reads storage.
+    const current = preference ?? readMode(storageKey, defaultMode)
+    setMode(opposite(resolve(current)))
+  }, [preference, storageKey, defaultMode, setMode])
 
   React.useLayoutEffect(() => {
     const classes = document.documentElement.classList
@@ -132,23 +134,30 @@ export function ColorModeProvider({
   }, [])
 
   // put the resolved mode on <html>, and follow the OS while mode is `system`
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    const selected = preference ?? readMode(storageKey, defaultMode)
     const apply = () => {
-      const next = resolve(mode)
-      const resume = disableTransitionOnChange ? pauseTransitions() : null
+      const next = resolve(selected)
       const root = document.documentElement
-      root.classList.remove("light", "dark")
-      root.classList.add(next)
+      if (
+        !root.classList.contains(next) ||
+        root.classList.contains(opposite(next))
+      ) {
+        const resume = disableTransitionOnChange ? pauseTransitions() : null
+        root.classList.remove(opposite(next))
+        root.classList.add(next)
+        resume?.()
+      }
+      if (preference === null) setModeState(selected)
       setResolvedMode(next)
-      resume?.()
     }
     apply()
 
-    if (mode !== "system") return undefined
+    if (selected !== "system") return undefined
     const query = window.matchMedia(DARK_QUERY)
     query.addEventListener("change", apply)
     return () => query.removeEventListener("change", apply)
-  }, [mode, disableTransitionOnChange])
+  }, [preference, defaultMode, storageKey, disableTransitionOnChange])
 
   React.useEffect(() => {
     if (toggleKey === false) return undefined

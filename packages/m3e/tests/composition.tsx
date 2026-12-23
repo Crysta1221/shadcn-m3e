@@ -13,7 +13,31 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/m3e/toggle-group"
 import { Label } from "@/components/m3e/label"
 import { RadioGroup, RadioGroupItem } from "@/components/m3e/radio-group"
 import { Activity, StrictMode, useLayoutEffect, useState, useRef } from "react"
-import { createRoot } from "react-dom/client"
+import { createRoot, hydrateRoot } from "react-dom/client"
+import { Field } from "@base-ui/react/field"
+import { Calendar } from "@/components/m3e/calendar"
+import { Combobox, ComboboxInput } from "@/components/m3e/combobox"
+import {
+  ColorModeProvider,
+  useColorMode,
+} from "@/components/m3e/color-mode-provider"
+import { M3eProvider } from "@/components/m3e/m3e-provider"
+import { DialogBody } from "@/components/m3e/dialog"
+import { ExpressiveCarousel } from "@/components/m3e/expressive-carousel"
+import {
+  FabMenu,
+  FabMenuTrigger,
+  FabMenuContent,
+  FabMenuItem,
+} from "@/components/m3e/fab-menu"
+import { SearchView, SearchResult } from "@/components/m3e/search"
+import { Sidebar, SidebarProvider, SidebarRail } from "@/components/m3e/sidebar"
+import {
+  Toaster as SnackbarHost,
+  toast as snackbar,
+} from "@/components/m3e/sonner"
+import { TimePicker, type TimeValue } from "@/components/m3e/time-picker"
+import { Toaster, toast } from "@/components/m3e/toast"
 import {
   M3ThemeProvider,
   useM3Theme,
@@ -114,8 +138,168 @@ function ResizingGroup({ mode }: { mode: string }) {
   )
 }
 
+function Mode() {
+  const { mode, resolvedMode } = useColorMode()
+  return <output>{mode + "/" + resolvedMode}</output>
+}
+
+function ToggleOnMount() {
+  const initialToggle = useRef(useColorMode().toggleMode)
+  useLayoutEffect(() => initialToggle.current(), [])
+  return <Mode />
+}
+
+function hydrate(html: string, combined: boolean) {
+  const host = document.getElementById("host")!
+  host.innerHTML = html
+  const Provider = combined ? M3eProvider : ColorModeProvider
+  hydrateRoot(
+    host,
+    <Provider>
+      <Mode />
+    </Provider>,
+    {
+      onRecoverableError: (error) => console.error(error),
+    }
+  )
+}
+
+function Actions() {
+  const [undo, setUndo] = useState(0)
+  const [submits, setSubmits] = useState(0)
+  return (
+    <Toaster>
+      <button
+        style={{ marginLeft: "50%" }}
+        onClick={() =>
+          toast.add({
+            title: "Saved",
+            timeout: 0,
+            actionProps: {
+              children: "Undo",
+              onClick: () => setUndo((n) => n + 1),
+            },
+          })
+        }
+      >
+        Show
+      </button>
+      <output>
+        {undo}/{submits}
+      </output>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setSubmits((n) => n + 1)
+        }}
+      >
+        <SidebarProvider>
+          <Sidebar>
+            <SidebarRail />
+          </Sidebar>
+        </SidebarProvider>
+      </form>
+    </Toaster>
+  )
+}
+
+function Inputs() {
+  const [day, setDay] = useState(new Date(2026, 7, 14))
+  return (
+    <>
+      <Calendar
+        mode="single"
+        required
+        defaultMonth={day}
+        selected={day}
+        onSelect={setDay}
+      />
+      <output>{day.getDate()}</output>
+      <Combobox disabled>
+        <ComboboxInput aria-label="Root" />
+      </Combobox>
+      <Field.Root disabled>
+        <Combobox>
+          <ComboboxInput aria-label="Field" />
+        </Combobox>
+      </Field.Root>
+      <Combobox>
+        <ComboboxInput disabled aria-label="Input" />
+      </Combobox>
+    </>
+  )
+}
+
+function Time({ hour24 }: { hour24: boolean }) {
+  const [value, setValue] = useState({ hours: 9, minutes: 30 })
+  const [confirmed, setConfirmed] = useState<TimeValue>()
+  return (
+    <>
+      <TimePicker
+        defaultMode="input"
+        hour24={hour24}
+        value={value}
+        onValueChange={setValue}
+        onConfirm={setConfirmed}
+      />
+      <button onClick={() => setValue({ hours: 21, minutes: 30 })}>
+        Set evening
+      </button>
+      <output>{confirmed && confirmed.hours + "/" + confirmed.minutes}</output>
+    </>
+  )
+}
+
+function markRef(node: HTMLElement | null) {
+  if (!node) return undefined
+  node.dataset.attached = ""
+  return () => {
+    delete node.dataset.attached
+  }
+}
+
+function ConsumerRefs({ triggerKey }: { triggerKey: string }) {
+  const carousel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => markRef(carousel.current), [])
+  return (
+    <>
+      <ExpressiveCarousel ref={carousel}>
+        <div>One</div>
+        <div>Two</div>
+      </ExpressiveCarousel>
+      <DialogBody ref={markRef} style={{ height: 80 }}>
+        <div style={{ height: 320 }}>Content</div>
+      </DialogBody>
+      <FabMenu ref={markRef}>
+        <FabMenuTrigger
+          ref={markRef}
+          render={<button key={triggerKey} aria-label="Create" />}
+        >
+          Create
+        </FabMenuTrigger>
+        <FabMenuContent>
+          <FabMenuItem>Note</FabMenuItem>
+        </FabMenuContent>
+      </FabMenu>
+      <SearchView ref={markRef}>
+        <SearchResult>Result</SearchResult>
+      </SearchView>
+    </>
+  )
+}
+
 const root = createRoot(document.getElementById("root")!)
 const cases = (value: string) => ({
+  actions: <Actions />,
+  inputs: <Inputs />,
+  time: <Time key={value} hour24={value === "24"} />,
+  refs: <ConsumerRefs triggerKey={value} />,
+  earlyToggle: (
+    <ColorModeProvider>
+      <ToggleOnMount />
+    </ColorModeProvider>
+  ),
+  snackbar: <SnackbarHost />,
   layoutTheme: (
     <StrictMode>
       <Activity mode={value === "hidden" ? "hidden" : "visible"}>
@@ -255,4 +439,4 @@ const cases = (value: string) => ({
 function render(name: keyof ReturnType<typeof cases>, value: string) {
   root.render(cases(value)[name])
 }
-Object.assign(window, { render })
+Object.assign(window, { render, hydrate, snackbar })

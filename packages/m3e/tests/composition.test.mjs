@@ -47,6 +47,262 @@ async function fixture(t) {
   return { page, render }
 }
 
+function runBun(code) {
+  return execFileSync("bun", ["-e", code], {
+    cwd: "packages/m3e",
+    encoding: "utf8",
+  }).trim()
+}
+
+void test("dynamic on-container roles follow MCU and preserve the baseline", () => {
+  runBun(`
+    import assert from "node:assert/strict"
+    import { MaterialDynamicColors, hexFromArgb } from "@material/material-color-utilities"
+    import { generateScheme, createDynamicScheme } from "./src/lib/color"
+    import { BASELINE } from "./src/lib/baseline"
+    const source = { primary: "#474747" }
+    assert.deepEqual(generateScheme({source, variant: "baseline"}), BASELINE.light)
+    const roles = new MaterialDynamicColors()
+    for (const variant of ["fidelity", "content", "monochrome", "tonalSpot"]) {
+      const out = generateScheme({source, variant})
+      const scheme = createDynamicScheme({source, variant})
+      for (const key of ["Primary", "Secondary", "Tertiary", "Error"]) {
+        const name = key.toLowerCase() + "-container"
+        const expected = roles["on" + key + "Container"]().getArgb(scheme)
+        assert.equal(out["on-" + name], hexFromArgb(expected), variant + " " + name)
+        assert.notEqual(out["on-" + name], out[name])
+      }
+    }
+  `)
+})
+
+void test("Undo owns its upper right edge and the sidebar rail cannot submit a form", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("actions")
+  await page.getByText("Show").click()
+  const undo = page.getByRole("button", { name: "Undo" })
+  await undo.waitFor()
+  const { width } = await undo.boundingBox()
+  await undo.click({ position: { x: width - 10, y: 8 } })
+  await page.locator('[data-slot="sidebar-rail"]').click()
+  assert.equal(await page.locator("output").textContent(), "1/0")
+})
+
+void test("calendar moves DOM focus and combobox inputs inherit disabled state", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("inputs")
+  await page.locator("button[data-day]").filter({ hasText: /^14$/ }).focus()
+  await page.keyboard.press("ArrowRight")
+  await page.waitForFunction(() => document.activeElement.textContent === "15")
+  await page.keyboard.press("Enter")
+  assert.equal(await page.locator("output").textContent(), "15")
+  for (const name of ["Root", "Field", "Input"]) {
+    const input = page.getByRole("combobox", { name })
+    assert.equal(await input.evaluate((el) => el.disabled), true)
+    await input.focus()
+    await page.keyboard.type("abc")
+    assert.equal(await input.inputValue(), "")
+  }
+})
+
+void test("snackbar exit and replacement isolate actions, holds and queued IDs", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("snackbar")
+  await page.evaluate(() => {
+    window.calls = 0
+    window.snackbar("First", {
+      action: { label: "Act", onClick: () => window.calls++ },
+    })
+  })
+  const action = page.getByRole("button", { name: "Act" })
+  await action.focus()
+  await page.keyboard.press("Enter")
+  await page
+    .locator('[data-slot="snackbar"][inert]')
+    .waitFor({ state: "attached" })
+  await page.keyboard.press("Enter")
+  assert.equal(await page.evaluate(() => window.calls), 1)
+  await page.evaluate(() => {
+    window.dismissals = 0
+    window.snackbar("Second", {
+      id: "x",
+      action: {
+        label: "Replace",
+        onClick: () =>
+          window.snackbar("Updated", {
+            id: "x",
+            onDismiss: () => window.dismissals++,
+            action: {
+              label: "Hold",
+              onClick: (e) => {
+                e.preventDefault()
+                window.calls++
+              },
+            },
+          }),
+      },
+    })
+  })
+  await page.getByRole("button", { name: "Replace" }).press("Enter")
+  const hold = page.getByRole("button", { name: "Hold" })
+  await hold.focus()
+  await page.keyboard.press("Enter")
+  assert.deepEqual(
+    await page.evaluate(() => [window.calls, window.dismissals]),
+    [2, 0]
+  )
+  assert.equal(
+    await hold.evaluate(
+      (el) => document.activeElement === el && !el.closest("[inert]")
+    ),
+    true
+  )
+  await page.evaluate(() => {
+    window.snackbar("Timed", { id: "x", duration: 60 })
+    window.snackbar("Third", { id: "y", duration: Infinity })
+  })
+  await page.getByText("Third").waitFor()
+  await page.evaluate(() => {
+    const toast = window.snackbar
+    toast.dismiss("y")
+    toast("Replacement", { id: "y", duration: Infinity })
+    toast.dismiss("y")
+    toast("Next", { id: "next", duration: Infinity })
+  })
+  await page.getByText("Next").waitFor()
+  await page.evaluate(() => {
+    const toast = window.snackbar
+    toast.dismiss("next")
+    toast("Queued", {
+      onDismiss: () => toast("Last", { id: "next", duration: Infinity }),
+    })
+    toast.dismiss()
+  })
+  await page.getByText("Last").waitFor()
+})
+
+void test("invalid time drafts survive blur until corrected in 12h and 24h input", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("time")
+  const hour = page.getByLabel("Hour", { exact: true })
+  const minute = page.getByLabel("Minute", { exact: true })
+  const ok = page.getByRole("button", { name: "OK" })
+  for (const [input, text] of [
+    [hour, "00"],
+    [minute, ""],
+  ]) {
+    await input.fill(text)
+    await input.blur()
+    assert.equal(await input.inputValue(), text)
+    assert.equal(await input.getAttribute("aria-invalid"), "true")
+    assert.equal(await page.getByRole("alert").isVisible(), true)
+    assert.equal(await ok.isDisabled(), true)
+  }
+  await page.getByText("Set evening").click()
+  assert.equal(await hour.inputValue(), "09")
+  assert.equal(await hour.getAttribute("aria-invalid"), "false")
+  assert.equal(await minute.inputValue(), "")
+  await page.getByRole("radio", { name: "AM" }).click()
+  await hour.fill("08")
+  assert.equal(await ok.isDisabled(), true)
+  await minute.fill("07")
+  await page.getByRole("radio", { name: "PM" }).click()
+  await ok.click()
+  assert.equal(await page.locator("output").textContent(), "20/7")
+  await render("time", "24")
+  await page.getByRole("radiogroup").waitFor({ state: "detached" })
+  await hour.fill("00")
+  await ok.click()
+  assert.equal(await page.locator("output").textContent(), "0/30")
+})
+
+void test("consumer refs preserve carousel sizing, dividers, menu focus and search Escape", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("refs", "A")
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-slot="carousel-item"]')?.parentElement
+        .offsetWidth > 0
+  )
+  await page.locator("[data-more-below]").waitFor()
+  await page
+    .locator("[data-more-below]")
+    .evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await page.locator("[data-more-above]").waitFor()
+  const trigger = page.locator('[data-slot="fab-menu-trigger"]')
+  const oldTrigger = await trigger.elementHandle()
+  await render("refs", "B")
+  await oldTrigger.waitForElementState("hidden")
+  assert.equal(await oldTrigger.getAttribute("data-attached"), null)
+  assert.equal(await trigger.getAttribute("data-attached"), "")
+  await trigger.click()
+  await page.locator('[role="menuitem"]:focus').waitFor()
+  await page.keyboard.press("Escape")
+  assert.equal(
+    await trigger.evaluate((el) => document.activeElement === el),
+    true
+  )
+  const input = page.getByRole("combobox")
+  await input.focus()
+  await page.getByRole("listbox").waitFor()
+  await page.keyboard.press("Escape")
+  await page.getByRole("listbox").waitFor({ state: "detached" })
+  assert.equal(await page.locator("[data-attached]").count(), 5)
+})
+
+void test("default mode providers hydrate server snapshots before applying browser preferences", async (t) => {
+  const markup = JSON.parse(
+    runBun(`
+    import { createElement as h } from "react"
+    import { renderToString } from "react-dom/server"
+    import { ColorModeProvider, useColorMode } from "./src/components/color-mode-provider"
+    import { M3eProvider } from "./src/components/m3e-provider"
+    function Mode() {
+      const {mode, resolvedMode} = useColorMode()
+      return h("output", null, mode + "/" + resolvedMode)
+    }
+    console.log(JSON.stringify([ColorModeProvider, M3eProvider].map(P => renderToString(h(P, null, h(Mode))))))
+  `)
+  )
+  for (const [i, html] of markup.entries()) {
+    assert.equal(html, "<output>system/light</output>")
+    const { page } = await fixture(t)
+    const errors = []
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text())
+    })
+    page.on("pageerror", (e) => errors.push(e.message))
+    await page.emulateMedia({ colorScheme: i ? "light" : "dark" })
+    await page.evaluate(
+      ([text, combined]) => {
+        if (combined) localStorage.setItem("color-mode", "dark")
+        document.documentElement.classList.add("dark")
+        window.hydrate(text, combined)
+      },
+      [html, i === 1]
+    )
+    await page.waitForFunction(
+      (value) =>
+        document.querySelector("html.dark:not(.light) output")?.textContent ===
+        value,
+      i ? "dark/dark" : "system/dark"
+    )
+    assert.deepEqual(errors, [])
+  }
+  const { page, render } = await fixture(t)
+  await page.emulateMedia({ colorScheme: "light" })
+  await page.evaluate(() => localStorage.setItem("color-mode", "dark"))
+  await render("earlyToggle")
+  await page.waitForFunction(
+    () =>
+      document.querySelector("html.light output")?.textContent === "light/light"
+  )
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("color-mode")),
+    "light"
+  )
+})
+
 void test("changing storage keys loads the selected account without overwriting it", async (t) => {
   const { page, render } = await fixture(t)
   await page.evaluate(() => {

@@ -148,9 +148,11 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 function DialogBody({
   className,
   onScroll,
+  ref: forwardedRef,
   ...props
 }: React.ComponentProps<"div">) {
   const ref = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(forwardedRef, () => ref.current!, [])
   const [more, setMore] = React.useState({ above: false, below: false })
 
   const measure = React.useCallback(() => {
