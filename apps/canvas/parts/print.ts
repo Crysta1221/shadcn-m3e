@@ -1,5 +1,5 @@
 import { EXTERNAL } from "./externals";
-import { FILE_OF } from "./files.generated";
+import { EXPORT_OF, FILE_OF } from "./files.generated";
 import { isNode, isRaw, isWrap, type PNode, type PValue } from "./node";
 
 const WIDTH = 80;
@@ -81,6 +81,8 @@ export function namesIn(node: PNode, into = new Set<string>()): Set<string> {
   return into;
 }
 
+export const importName = (name: string) => EXPORT_OF[name] ? `${EXPORT_OF[name]} as ${name}` : name;
+
 /** the import lines for a set of names: one per file, names sorted, files sorted */
 export function importLines(names: Iterable<string>): string[] {
   const bySource = new Map<string, string[]>();
@@ -90,7 +92,7 @@ export function importLines(names: Iterable<string>): string[] {
   }
   return [...bySource.entries()]
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([source, list]) => `import { ${list.toSorted((a, b) => a.localeCompare(b)).join(", ")} } from "${source}"`);
+    .map(([source, list]) => `import { ${list.toSorted((a, b) => a.localeCompare(b)).map(importName).join(", ")} } from "${source}"`);
 }
 
 /** the npm packages the names come from, outside the registry (a chart needs `recharts`) */

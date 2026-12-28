@@ -20,7 +20,7 @@ import { buildCode } from "../lib/codegen";
 import { allKindsDoc, scrollingDoc } from "../lib/codegen.fixture";
 import { setGlobalLang } from "../lib/i18n";
 import { migrateLegacy } from "../lib/migrate";
-import type { Item } from "../lib/tokens";
+import { makeItem, type Item } from "../lib/tokens";
 import { importLines, namesIn, printNode } from "../parts/print";
 import { PARTS, defaultValues, treeOf } from "../parts/registry";
 
@@ -71,7 +71,10 @@ for (const d of PARTS) {
 }
 const partsCode = [...importLines(names), "", ...bodies, ""].join("\n");
 
-const { code: sketchCode } = buildCode(allKindsDoc(), {});
+// Exercise the screen-level Toast host alongside the sketch's existing Snackbar.
+const sketch = allKindsDoc();
+sketch.groups.push({ id: "feedback", x: 616, y: 24, axis: "y", items: [makeItem("component", "ripple"), makeItem("component", "toast")] });
+const { code: sketchCode } = buildCode(sketch, {});
 /* the old sketch, every part that has a counterpart turned into it */
 const converted = allKindsDoc();
 converted.groups = converted.groups.map((g) => ({

@@ -1,8 +1,12 @@
 import { h, ic, raw } from "../node";
 import type { PNode } from "../node";
-import { around, type PartDef } from "../types";
+import { around, type P, type PartDef } from "../types";
 
 const BUTTON_VARIANTS = ["filled", "tonal", "elevated", "outlined", "text"];
+
+function toastOptions(p: P) {
+  return { title: p.s("title"), description: p.s("description") || undefined, type: p.s("type") === "default" ? undefined : p.s("type") };
+}
 
 export const communication: PartDef[] = [
   {
@@ -201,6 +205,29 @@ export const communication: PartDef[] = [
       const call = `toast(${JSON.stringify(p.s("message"))}${options.length ? `, { ${options.join(", ")} }` : ""})`;
       return h("Button", { variant: p.s("variant"), onClick: raw(`() => ${call}`, "toast") }, p.s("label"));
     },
+  },
+  {
+    slug: "toast",
+    name: "Toast",
+    category: "Communication",
+    icon: "notifications",
+    role: "floatingBottom",
+    w: 120,
+    h: 40,
+    props: [
+      { key: "label", label: "Button label", kind: "text", default: "Show toast" },
+      { key: "variant", label: "Button variant", kind: "enum", default: "tonal", options: BUTTON_VARIANTS },
+      { key: "title", label: "Title", kind: "text", default: "Message sent" },
+      { key: "description", label: "Description", kind: "text", default: "", multiline: true },
+      { key: "type", label: "Type", kind: "enum", default: "success", options: ["default", "success", "info", "warning", "error", "loading"] },
+    ],
+    open: {
+      box: (p) => ({ w: 360, h: p.s("description") ? 128 : 96, ay: "end" }),
+      live: (p) => h("ToastPreview", { ...toastOptions(p), label: p.s("label"), variant: p.s("variant") }),
+    },
+    view: (p) => h("ToastPreview", toastOptions(p)),
+    tree: (p) =>
+      h("Button", { variant: p.s("variant"), onClick: raw(`() => toastManager.add(${JSON.stringify(toastOptions(p))})`, "toastManager") }, p.s("label")),
   },
   {
     slug: "tooltip",

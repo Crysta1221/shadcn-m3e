@@ -55,6 +55,7 @@ import * as m_progress from "@/components/m3e/progress";
 import * as m_questionnaire from "@/components/m3e/questionnaire";
 import * as m_radioGroup from "@/components/m3e/radio-group";
 import * as m_resizable from "@/components/m3e/resizable";
+import * as m_ripple from "@/components/m3e/ripple";
 import * as m_scrollArea from "@/components/m3e/scroll-area";
 import * as m_scrollField from "@/components/m3e/scroll-field";
 import * as m_search from "@/components/m3e/search";
@@ -139,6 +140,7 @@ export const MODULES: Record<string, Record<string, unknown>> = {
   "questionnaire": m_questionnaire,
   "radio-group": m_radioGroup,
   "resizable": m_resizable,
+  "ripple": m_ripple,
   "scroll-area": m_scrollArea,
   "scroll-field": m_scrollField,
   "search": m_search,

@@ -27,6 +27,21 @@ const tags = (code: string) => {
 const imported = (code: string) => new Set([...code.matchAll(/import \{([^}]+)\} from/g)].flatMap((m) => m[1].split(",").map((s) => s.trim())));
 
 describe("buildCode", () => {
+  it("shares a Toast host across triggers without shadowing Snackbar", () => {
+    const doc = one("component", { component: "sonner" });
+    doc.groups[0].items.push(makeItem("component", "toast"), makeItem("component", "toast"), makeItem("component", "ripple"));
+    const { code, install } = buildCode(doc, {});
+    expect(code).toContain('import { toast } from "@/components/m3e/sonner"');
+    expect(code).toContain('toast as toastManager');
+    expect(code).toContain('Toaster as ToastHost');
+    expect(code.match(/<ToastHost \/>/g)).toHaveLength(1);
+    expect(code.match(/toastManager\.add\(/g)).toHaveLength(2);
+    expect(code).toContain('import { Ripple } from "@/components/m3e/ripple"');
+    expect(code).toContain("<Ripple />");
+    for (const item of ["sonner", "toast", "ripple"]) expect(install).toContain(`@m3e/${item}`);
+    expect(buildCode(one("component", { component: "sonner" }), {}).code).not.toContain("ToastHost");
+  });
+
   it("covers every kind of part", () => {
     for (const kind of Object.keys(KIND_SPEC) as Kind[]) {
       const { code } = buildCode(one(kind), {});
