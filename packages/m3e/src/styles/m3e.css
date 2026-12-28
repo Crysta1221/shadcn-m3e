@@ -5,10 +5,19 @@
  *   shape       rounded-xs … rounded-4xl follow the M3 corner scale
  *   type        text-display-large … text-label-small (+ -emphasized)
  *   elevation   shadow-elevation-0 … shadow-elevation-5
- *   motion      motion-spatial-fast … motion-effects-slow (springs as linear())
+ *   motion      motion-spatial-fast … motion-effects-slow (Web conversion curves)
  *   state       state-layer, focus-ring
  */
 @import "./m3e.generated.css";
+
+/* Base UI can keep a disabled control focusable without native disabled. */
+@custom-variant m3-disabled (
+  &:is(
+    :disabled,
+    [data-disabled]:not([data-disabled="false"]),
+    [aria-disabled="true"]
+  )
+);
 
 /* ---------- shape ---------- */
 
@@ -29,6 +38,11 @@
     48px * var(--md-sys-shape-scale)
   );
   --md-sys-shape-corner-full: 9999px;
+
+  /* Minimum hit area. Compact layouts may override it locally. */
+  --m3-target-size: 48px;
+  /* Menu density can change independently of other controls. */
+  --m3-menu-item-height: 48px;
 
   /* M3 state layer opacities */
   --md-sys-state-hover-opacity: 0.08;
@@ -268,11 +282,11 @@
 @theme {
   --text-display-large: 3.5625rem;
   --text-display-large--line-height: 4rem;
-  --text-display-large--letter-spacing: -0.0125rem;
+  --text-display-large--letter-spacing: -0.015625rem;
   --text-display-large--font-weight: 400;
   --text-display-large-emphasized: 3.5625rem;
   --text-display-large-emphasized--line-height: 4rem;
-  --text-display-large-emphasized--letter-spacing: 0rem;
+  --text-display-large-emphasized--letter-spacing: -0.015625rem;
   --text-display-large-emphasized--font-weight: 500;
   --text-display-medium: 2.8125rem;
   --text-display-medium--line-height: 3.25rem;
@@ -324,7 +338,7 @@
   --text-title-large-emphasized--font-weight: 500;
   --text-title-medium: 1rem;
   --text-title-medium--line-height: 1.5rem;
-  --text-title-medium--letter-spacing: 0.0125rem;
+  --text-title-medium--letter-spacing: 0.009375rem;
   --text-title-medium--font-weight: 500;
   --text-title-medium-emphasized: 1rem;
   --text-title-medium-emphasized--line-height: 1.5rem;
@@ -344,11 +358,11 @@
   --text-body-large--font-weight: 400;
   --text-body-large-emphasized: 1rem;
   --text-body-large-emphasized--line-height: 1.5rem;
-  --text-body-large-emphasized--letter-spacing: 0.009375rem;
+  --text-body-large-emphasized--letter-spacing: 0.03125rem;
   --text-body-large-emphasized--font-weight: 500;
   --text-body-medium: 0.875rem;
   --text-body-medium--line-height: 1.25rem;
-  --text-body-medium--letter-spacing: 0.0125rem;
+  --text-body-medium--letter-spacing: 0.015625rem;
   --text-body-medium--font-weight: 400;
   --text-body-medium-emphasized: 0.875rem;
   --text-body-medium-emphasized--line-height: 1.25rem;
@@ -390,6 +404,82 @@
 
 /* ---------- motion utilities ---------- */
 
+/* Reserve the extra space with size-specific margins on the control.
+   The state layer and ripple keep their own visible bounds. */
+@utility m3-touch-target {
+  position: relative;
+  overflow: visible;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: max(100%, var(--m3-target-size));
+    height: max(100%, var(--m3-target-size));
+  }
+}
+
+/* M3 button groups use the leading button's size for group geometry.
+   https://m3.material.io/components/button-groups/specs */
+@utility m3-button-group {
+  /* Measuring the resting basis must snap to auto even inside a drawer. */
+  &:not([data-orientation="vertical"]):is(
+      [data-variant="standard"],
+      [data-slot="toggle-group"]:not([data-spacing="0"])
+    )
+    > * {
+    interpolate-size: numeric-only;
+  }
+
+  &[data-expanding] > * {
+    /* The basis owns the spring. Keep the resting width measurable. */
+    --m3-width-duration: 0s;
+    flex-basis: var(--m3-group-basis);
+    /* Inline flex-shrink can consume the expansion in a fit-content group. */
+    flex-shrink: 0 !important;
+  }
+
+  /* Vertical stacks reserve the full target inside each item so the
+     inter-item gap is not enlarged by standalone button margins. */
+  &[data-orientation="vertical"]
+    > :is(
+      [data-slot="button"],
+      [data-slot="toggle"],
+      [data-slot="toggle-group-item"]
+    ) {
+    margin-block: 0;
+    min-height: var(--m3-target-size);
+  }
+
+  & > [data-slot] {
+    --group-outer: var(--btn-h2, 1.25rem);
+  }
+  &:has(> :first-child[data-shape="square"]) > [data-slot]:not([data-pressed]) {
+    --group-outer: var(--group-corner);
+  }
+
+  --group-gap: 12px;
+  --group-corner: var(--radius-sm);
+
+  &:has(> :first-child:is([data-size="xs"], [data-size="icon-xs"])) {
+    --group-gap: 18px;
+    --group-corner: var(--radius-xs);
+  }
+  &:has(
+    > :first-child:is([data-size$="md"], [data-size$="lg"], [data-size$="xl"])
+  ) {
+    --group-gap: 8px;
+  }
+  &:has(> :first-child[data-size$="lg"]) {
+    --group-corner: var(--radius-lg);
+  }
+  &:has(> :first-child[data-size$="xl"]) {
+    --group-corner: var(--radius-xl);
+  }
+}
+
 @utility motion-spatial-fast {
   transition-timing-function: var(--md-sys-motion-spring-fast-spatial);
   transition-duration: var(--md-sys-motion-spring-fast-spatial-duration);
@@ -415,107 +505,233 @@
   transition-duration: var(--md-sys-motion-spring-slow-effects-duration);
 }
 
-/*
- * Enter/exit motion for Base UI popups (they set data-starting-style /
- * data-ending-style for one frame). Entering rides the spatial spring from the
- * popup's transform origin; exiting is a quick accelerate fade.
- */
-@utility motion-popup {
-  transform-origin: var(--transform-origin, center);
-  transition-property: opacity, scale, translate;
-  transition-duration:
-    var(--md-sys-motion-spring-default-effects-duration),
-    var(--md-sys-motion-spring-fast-spatial-duration);
-  transition-timing-function:
-    var(--md-sys-motion-spring-default-effects),
-    var(--md-sys-motion-spring-fast-spatial);
-  &[data-starting-style] {
-    opacity: 0;
-    scale: 0.85;
-  }
-  &[data-ending-style] {
-    opacity: 0;
-    scale: 0.95;
-    transition-duration: 150ms;
-    transition-timing-function: var(
-      --md-sys-motion-easing-emphasized-accelerate
-    );
-  }
-}
-
-/* menus unfold downwards (or upwards) from their anchor */
-@utility motion-menu {
-  transform-origin: var(--transform-origin, top);
-  transition-property: opacity, scale;
+/* TextFieldImpl.kt uses FastSpatial for label progress, FastEffects for color. */
+@utility motion-field-label {
+  transition-property:
+    color, top, left, right, font-size, line-height, letter-spacing;
   transition-duration:
     var(--md-sys-motion-spring-fast-effects-duration),
-    var(--md-sys-motion-spring-default-spatial-duration);
+    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration);
   transition-timing-function:
     var(--md-sys-motion-spring-fast-effects),
-    var(--md-sys-motion-spring-default-spatial);
-  &[data-starting-style] {
-    opacity: 0;
-    scale: 1 0.6;
+    var(--md-sys-motion-spring-fast-spatial),
+    var(--md-sys-motion-spring-fast-spatial),
+    var(--md-sys-motion-spring-fast-spatial),
+    var(--md-sys-motion-spring-fast-spatial),
+    var(--md-sys-motion-spring-fast-spatial),
+    var(--md-sys-motion-spring-fast-spatial);
+}
+
+/* The thumb uses a single geometry spring in Switch.kt. Pair the property
+   with its own timing so a change in property order cannot stretch the circle. */
+@utility motion-switch-thumb {
+  transition:
+    width var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    height var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    translate var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects);
+}
+
+/* Checkbox.kt uses DefaultSpatial on entry, then a delayed snap on exit.
+   Limit the path to its normalized length even when the spring overshoots. */
+@property --m3-check-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@utility motion-checkmark {
+  stroke-dasharray: 1;
+  stroke-dashoffset: clamp(0, 1 - var(--m3-check-progress), 1);
+  transition: --m3-check-progress 0s 100ms;
+  [data-slot="checkbox"][data-checked] & {
+    --m3-check-progress: 1;
+    transition: --m3-check-progress
+      var(--md-sys-motion-spring-default-spatial-duration)
+      var(--md-sys-motion-spring-default-spatial);
   }
-  &[data-ending-style] {
-    opacity: 0;
-    scale: 1 0.9;
-    transition-duration: 120ms;
-    transition-timing-function: var(
-      --md-sys-motion-easing-emphasized-accelerate
-    );
+  @media (prefers-reduced-motion: reduce) {
+    transition-delay: 0s;
   }
 }
 
-@utility motion-dialog {
-  transition-property: opacity, scale, translate;
-  transition-duration:
-    var(--md-sys-motion-spring-default-effects-duration),
-    var(--md-sys-motion-spring-default-spatial-duration);
-  transition-timing-function:
-    var(--md-sys-motion-spring-default-effects),
-    var(--md-sys-motion-spring-default-spatial);
-  &[data-starting-style] {
+/* ChipsTokens.PressedShapeMotion and the expanding FAB trigger. Ordinary
+   button corners keep DefaultEffects to avoid a bounce, as in Button.kt. */
+@utility motion-spring-shape {
+  --m3-shape-duration: var(--md-sys-motion-spring-fast-spatial-duration);
+  --m3-shape-easing: var(--md-sys-motion-spring-fast-spatial);
+}
+
+/* Extended FAB labels use different expansion and collapse specs. */
+@utility motion-fab-label {
+  transition:
+    grid-template-columns var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    opacity var(--md-sys-motion-spring-default-effects-duration)
+      var(--md-sys-motion-spring-default-effects);
+  [data-collapsed] > & {
+    transition:
+      grid-template-columns var(--md-sys-motion-spring-default-spatial-duration)
+        var(--md-sys-motion-spring-default-spatial),
+      opacity var(--md-sys-motion-spring-fast-effects-duration)
+        var(--md-sys-motion-spring-fast-effects);
+  }
+}
+
+/* Tailwind v4 emits individual transform properties. Animating transform
+   alone misses translate, scale and rotate. */
+@utility motion-scale-fade {
+  transition:
+    scale var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    translate var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    rotate var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    opacity var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects),
+    box-shadow var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects);
+}
+
+@utility motion-sidebar-item {
+  transition:
+    width var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    height var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    padding var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects),
+    color var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects),
+    border-radius var(--md-sys-motion-spring-default-effects-duration)
+      var(--md-sys-motion-spring-default-effects);
+}
+
+@utility motion-toast {
+  transition:
+    transform var(--md-sys-motion-spring-default-spatial-duration)
+      var(--md-sys-motion-spring-default-spatial),
+    height var(--md-sys-motion-spring-default-spatial-duration)
+      var(--md-sys-motion-spring-default-spatial),
+    opacity var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects);
+}
+
+/* Menu.kt and Tooltip.kt both scale from 0.8 using FastSpatial and fade with FastEffects. */
+@utility motion-popup {
+  transform-origin: var(--transform-origin, center);
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects),
+    scale var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    translate var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial);
+  &[data-starting-style],
+  &[data-ending-style] {
     opacity: 0;
     scale: 0.8;
   }
+}
+
+@utility motion-menu {
+  transform-origin: var(--transform-origin, top);
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects-duration)
+      var(--md-sys-motion-spring-fast-effects),
+    scale var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    translate var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    width var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial),
+    height var(--md-sys-motion-spring-fast-spatial-duration)
+      var(--md-sys-motion-spring-fast-spatial);
+  &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
-    scale: 0.9;
-    transition-duration: 150ms;
-    transition-timing-function: var(
-      --md-sys-motion-easing-emphasized-accelerate
-    );
+    scale: 0.8;
   }
 }
 
+/* Keep the 24dp margins relative to the portal's containing block, which
+   can be shorter than the viewport in an embedded preview. */
+@utility m3-dialog-bounds {
+  max-height: calc(100% - 3rem);
+}
+
+@utility motion-dialog {
+  transition:
+    opacity var(--md-sys-motion-spring-default-effects-duration)
+      var(--md-sys-motion-spring-default-effects),
+    scale var(--md-sys-motion-spring-default-spatial-duration)
+      var(--md-sys-motion-spring-default-spatial),
+    translate var(--md-sys-motion-spring-default-spatial-duration)
+      var(--md-sys-motion-spring-default-spatial);
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+/* ModalBottomSheet and NavigationDrawer use distinct scrim and slide specs. */
 @utility motion-scrim {
-  transition: opacity var(--md-sys-motion-spring-slow-effects-duration)
-    var(--md-sys-motion-spring-slow-effects);
+  transition: opacity var(--md-sys-motion-spring-default-effects-duration)
+    var(--md-sys-motion-spring-default-effects);
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
   }
 }
 
-/* sheets / drawers slide in from an edge: set --sheet-from (e.g. 0 100%) */
+/* Bottom placement only. The popup still owns scrolling and swipe behavior.
+   https://m3.material.io/components/bottom-sheets/specs */
+@utility m3-bottom-sheet {
+  margin-inline: auto;
+  max-width: 640px;
+  max-height: calc(100% - 72px);
+
+  @container m3-sheet (width > 640px) {
+    max-width: min(640px, 100% - 112px);
+    max-height: calc(100% - 56px);
+  }
+
+  @media (width > 640px) {
+    &[data-viewport] {
+      max-width: min(640px, 100% - 112px);
+      max-height: calc(100% - 56px);
+    }
+  }
+}
+
 @utility motion-sheet {
-  transition-property: translate, opacity;
-  transition-duration:
-    var(--md-sys-motion-spring-slow-spatial-duration),
-    var(--md-sys-motion-spring-default-effects-duration);
-  transition-timing-function:
-    var(--md-sys-motion-spring-slow-spatial),
-    var(--md-sys-motion-spring-default-effects);
+  transition:
+    translate var(--md-sys-motion-spring-default-spatial-duration)
+      var(--md-sys-motion-spring-default-spatial),
+    opacity var(--md-sys-motion-spring-default-effects-duration)
+      var(--md-sys-motion-spring-default-effects);
   &[data-starting-style],
   &[data-ending-style] {
     translate: var(--sheet-from, 0 100%);
   }
   &[data-ending-style] {
-    transition-duration: 200ms;
-    transition-timing-function: var(
-      --md-sys-motion-easing-emphasized-accelerate
-    );
+    transition:
+      translate var(--md-sys-motion-spring-fast-spatial-duration)
+        var(--md-sys-motion-spring-fast-spatial),
+      opacity var(--md-sys-motion-spring-fast-effects-duration)
+        var(--md-sys-motion-spring-fast-effects);
   }
 }
 
@@ -553,10 +769,10 @@
   &[data-popup-open]::before {
     opacity: var(--md-sys-state-pressed-opacity);
   }
-  &:disabled::before,
-  &[data-disabled]::before,
-  &[aria-disabled="true"]::before {
-    opacity: 0;
+  @variant m3-disabled {
+    &::before {
+      opacity: 0;
+    }
   }
 }
 
@@ -590,11 +806,13 @@
   &:focus-visible::before {
     opacity: var(--md-sys-state-focus-opacity);
   }
-  &:active::before {
+  &[data-press]::before {
     opacity: var(--md-sys-state-pressed-opacity);
   }
-  &[data-disabled]::before {
-    opacity: 0;
+  @variant m3-disabled {
+    &::before {
+      opacity: 0;
+    }
   }
 }
 
@@ -608,27 +826,32 @@
  * (M3E standard button group expansion) on the fast spatial spring.
  */
 @utility transition-shape {
+  --m3-width-duration: var(--md-sys-motion-spring-fast-spatial-duration);
   transition-property:
     border-radius, background-color, color, border-color, box-shadow,
-    outline-color, padding, width, min-width, flex-grow;
+    outline-color, padding, width, min-width, flex-grow, flex-basis;
   transition-duration:
-    var(--md-sys-motion-spring-default-effects-duration),
+    var(
+      --m3-shape-duration,
+      var(--md-sys-motion-spring-default-effects-duration)
+    ),
     var(--md-sys-motion-spring-fast-effects-duration),
     var(--md-sys-motion-spring-fast-effects-duration),
     var(--md-sys-motion-spring-fast-effects-duration),
     var(--md-sys-motion-spring-fast-effects-duration),
     var(--md-sys-motion-spring-fast-effects-duration),
-    var(--md-sys-motion-spring-fast-spatial-duration),
+    var(--md-sys-motion-spring-fast-spatial-duration), var(--m3-width-duration),
     var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration),
     var(--md-sys-motion-spring-fast-spatial-duration);
   transition-timing-function:
-    var(--md-sys-motion-spring-default-effects),
+    var(--m3-shape-easing, var(--md-sys-motion-spring-default-effects)),
     var(--md-sys-motion-spring-fast-effects),
     var(--md-sys-motion-spring-fast-effects),
     var(--md-sys-motion-spring-fast-effects),
     var(--md-sys-motion-spring-fast-effects),
     var(--md-sys-motion-spring-fast-effects),
+    var(--md-sys-motion-spring-fast-spatial),
     var(--md-sys-motion-spring-fast-spatial),
     var(--md-sys-motion-spring-fast-spatial),
     var(--md-sys-motion-spring-fast-spatial),
@@ -649,6 +872,25 @@
     outline: 3px solid var(--md-sys-color-secondary);
     outline-offset: -3px;
   }
+}
+
+/* The popup or its scrolling list owns the 4dp inset, never both. */
+@utility m3-menu-surface {
+  @apply motion-menu rounded-lg bg-surface-container text-on-surface shadow-elevation-2;
+}
+
+/* M3E segmented menus. The state layer overlays the selected container
+   using its content color. Base UI marks selected options by presence. */
+@utility m3-menu-item {
+  @apply flex min-h-(--m3-menu-item-height) items-center gap-3 px-4 py-2 text-body-large;
+  @apply state-layer cursor-default focus-ring-inset transition-shape select-none;
+  @apply rounded-xs first:rounded-t-md last:rounded-b-md;
+  @apply data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container;
+  @apply data-[selected]:rounded-md data-[selected]:bg-tertiary-container data-[selected]:text-on-tertiary-container;
+  @apply m3-disabled:pointer-events-none m3-disabled:opacity-38;
+  @apply [&_svg]:pointer-events-none [&_svg]:shrink-0;
+  --m3-shape-duration: var(--md-sys-motion-spring-fast-spatial-duration);
+  --m3-shape-easing: var(--md-sys-motion-spring-fast-spatial);
 }
 
 /* ---------- ripple ---------- */

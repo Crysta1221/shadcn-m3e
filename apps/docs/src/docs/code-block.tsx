@@ -82,7 +82,7 @@ function CodeBlock({
       {copy && (
         <CopyButton
           text={text}
-          className="absolute top-2 right-2 bg-surface-container-highest"
+          className="absolute top-0.5 right-2 bg-surface-container-highest"
         />
       )}
     </div>

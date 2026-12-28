@@ -4,6 +4,7 @@ import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/m3e/cn"
 
+import { Ripple } from "@/components/m3e/ripple"
 import { Separator } from "@/components/m3e/separator"
 
 function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
@@ -35,19 +36,20 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-  "group/item relative flex w-full flex-wrap items-center rounded-lg border text-body-large text-on-surface focus-ring transition-shape [a]:state-layer [a]:cursor-pointer [button]:state-layer [button]:cursor-pointer",
+  "group/item relative flex w-full flex-wrap items-center rounded-lg border text-body-large text-on-surface focus-ring-inset transition-shape focus-visible:rounded-lg data-[selected]:not-data-[selected=false]:bg-secondary-container data-[selected]:not-data-[selected=false]:text-on-secondary-container m3-disabled:cursor-default m3-disabled:opacity-38",
   {
     variants: {
       variant: {
-        default: "border-transparent",
+        default: "rounded-none border-transparent",
         outline: "border-outline-variant",
         muted: "border-transparent bg-surface-container",
-        /* M3E segmented list: 4dp items with 16dp ends; hover → 12dp, press/select → 16dp */
+        /* Compose ListItem.kt uses FastSpatial for segmented rows: 4dp items with 16dp ends; hover → 12dp, press/select → 16dp */
         segmented:
-          "rounded-xs border-transparent bg-surface first:rounded-t-lg last:rounded-b-lg only:rounded-lg hover:rounded-md has-focus-visible:rounded-lg data-press:rounded-lg data-selected:rounded-lg data-selected:bg-secondary-container data-selected:text-on-secondary-container",
+          "rounded-(--item-radius,var(--radius-xs)) border-transparent bg-surface motion-spring-shape first:rounded-t-lg last:rounded-b-lg only:rounded-lg not-m3-disabled:hover:[--item-radius:var(--radius-md)] has-focus-visible:rounded-lg data-press:rounded-lg data-[selected]:not-data-[selected=false]:rounded-lg",
       },
       size: {
-        default: "min-h-14 gap-3 px-4 py-2.5",
+        default:
+          "min-h-14 gap-3 px-4 py-2.5 has-data-[slot=item-description]:min-h-18",
         sm: "min-h-12 gap-3 px-3 py-2",
         xs: "gap-2.5 px-3 py-2.5 in-data-[slot=dropdown-menu-content]:p-0",
       },
@@ -64,17 +66,47 @@ function Item({
   variant = "default",
   size = "default",
   render,
+  interactive,
+  children,
   ...props
-}: useRender.ComponentProps<"div"> & VariantProps<typeof itemVariants>) {
+}: useRender.ComponentProps<"div"> &
+  VariantProps<typeof itemVariants> & {
+    /** Enable press feedback for custom interactive render targets. */
+    interactive?: boolean
+  }) {
+  const element = React.isValidElement<React.HTMLProps<HTMLElement>>(render)
+    ? render
+    : null
+  const actionable =
+    interactive ||
+    props.onClick ||
+    element?.props.onClick ||
+    element?.type === "button" ||
+    (element?.type === "a" && element.props.href != null)
+  const ownsChildren = element && "children" in element.props
+  // Keep the child slot stable when press feedback is added or removed.
+  const body = ownsChildren ? element.props.children : children
+  const content =
+    !actionable && body == null ? undefined : (
+      <>
+        {actionable && <Ripple />}
+        {body}
+      </>
+    )
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
-        className: cn(itemVariants({ variant, size, className })),
+        className: cn(
+          itemVariants({ variant, size }),
+          actionable && "state-layer cursor-pointer",
+          className
+        ),
+        children: content,
       },
       props
     ),
-    render,
+    render: ownsChildren ? React.cloneElement(element, {}, content) : render,
     state: {
       slot: "item",
       variant,
@@ -84,14 +116,14 @@ function Item({
 }
 
 const itemMediaVariants = cva(
-  "flex shrink-0 items-center justify-center gap-2 group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start [&_svg]:pointer-events-none",
+  "flex shrink-0 items-center justify-center gap-2 text-on-surface-variant group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start group-[[data-selected]:not([data-selected=false])]/item:text-on-secondary-container [&_svg]:pointer-events-none",
   {
     variants: {
       variant: {
         default: "bg-transparent",
-        icon: "[&_svg:not([class*='size-'])]:size-4",
+        icon: "[&_svg:not([class*='size-'])]:size-6 group-data-[variant=segmented]/item:[&_svg:not([class*='size-'])]:size-5",
         image:
-          "size-14 overflow-hidden rounded-md group-data-[size=sm]/item:size-10 group-data-[size=xs]/item:size-6 group-data-[size=xs]/item:rounded-md [&_img]:size-full [&_img]:object-cover",
+          "size-14 overflow-hidden rounded-none group-data-[size=sm]/item:size-10 group-data-[size=xs]/item:size-6 group-data-[size=xs]/item:rounded-md group-data-[variant=segmented]/item:rounded-sm [&_img]:size-full [&_img]:object-cover",
       },
     },
     defaultVariants: {
@@ -133,7 +165,7 @@ function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="item-title"
       className={cn(
-        "line-clamp-1 flex w-fit items-center gap-2 text-body-large text-on-surface underline-offset-4",
+        "line-clamp-1 flex w-fit items-center gap-2 text-body-large underline-offset-4",
         className
       )}
       {...props}
@@ -146,7 +178,7 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="item-description"
       className={cn(
-        "line-clamp-2 text-left text-body-medium text-on-surface-variant [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
+        "line-clamp-2 text-left text-body-medium text-on-surface-variant group-[[data-selected]:not([data-selected=false])]/item:text-on-secondary-container [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
       )}
       {...props}

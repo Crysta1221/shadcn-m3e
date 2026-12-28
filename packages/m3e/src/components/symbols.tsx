@@ -15,6 +15,7 @@ function symbol(icon: string) {
     <Icon
       icon={`material-symbols:${icon}`}
       aria-hidden
+      data-slot="icon"
       data-icon={icon}
       {...props}
     />

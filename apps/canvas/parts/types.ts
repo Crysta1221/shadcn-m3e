@@ -103,6 +103,8 @@ export type PartDef = {
   /** A part that opens something (a dialog, a menu, a popover) is drawn open on the canvas, inside
    *  a box of this size, so it looks the way it does in use. The code it prints is `tree`, closed. */
   open?: {
+    /** A live trigger for actions whose printed event handler cannot run in the editor. */
+    live?: (p: P) => PNode;
     box: (p: P) => { w: number; h: number; ax?: "start" | "end" | "center"; ay?: "start" | "end" | "center" };
     /** the trigger is drawn too (a menu hangs off its button) unless this is "hide" (a dialog stands alone) */
     trigger?: "show" | "hide";

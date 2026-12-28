@@ -18,7 +18,7 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
       data-slot="select-group"
-      className={cn("scroll-my-1 p-1", className)}
+      className={cn("scroll-my-1", className)}
       {...props}
     />
   )
@@ -59,6 +59,51 @@ function SelectTrigger({
   /** helper text under the field */
   supporting?: React.ReactNode
 }) {
+  const labelId = React.useId()
+  const supportId = React.useId()
+  const element = React.isValidElement<React.AriaAttributes>(props.render)
+    ? props.render
+    : null
+  // An explicit name on either side of the composition takes precedence.
+  if (
+    label &&
+    !props["aria-label"] &&
+    !props["aria-labelledby"] &&
+    !element?.props["aria-label"] &&
+    !element?.props["aria-labelledby"]
+  ) {
+    const render = props.render
+    if (typeof render === "function") {
+      // A callback can supply its own name after spreading the trigger props.
+      props.render = (trigger, state) => {
+        const result = render(trigger, state)
+        if (
+          !React.isValidElement<React.AriaAttributes>(result) ||
+          result.props["aria-label"] ||
+          result.props["aria-labelledby"]
+        )
+          return result
+        return React.cloneElement(result, { "aria-labelledby": labelId })
+      }
+    } else {
+      props["aria-labelledby"] = labelId
+    }
+  }
+  const existing = element?.props["aria-describedby"]
+  if (supporting || existing) {
+    const describedBy = [
+      props["aria-describedby"],
+      existing,
+      supporting && supportId,
+    ]
+      .filter(Boolean)
+      .join(" ")
+    if (element && existing)
+      props.render = React.cloneElement(element, {
+        "aria-describedby": describedBy,
+      })
+    else props["aria-describedby"] = describedBy
+  }
   const filled = variant === "filled"
   const trigger = (
     <SelectPrimitive.Trigger
@@ -82,8 +127,8 @@ function SelectTrigger({
     >
       {label && (
         <span
+          id={labelId}
           data-slot="select-label"
-          aria-hidden
           className={cn(
             "pointer-events-none absolute text-label-small text-on-surface-variant",
             filled
@@ -107,6 +152,7 @@ function SelectTrigger({
     <span data-slot="select-field" className="inline-flex w-fit flex-col gap-1">
       {trigger}
       <span
+        id={supportId}
         data-slot="select-supporting"
         className="px-4 text-body-small text-on-surface-variant"
       >
@@ -145,13 +191,15 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
-            "relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 motion-menu overflow-x-hidden overflow-y-auto rounded-lg bg-surface-container-low text-on-surface shadow-elevation-2",
+            "relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 m3-menu-surface overflow-x-hidden overflow-y-auto",
             className
           )}
           {...props}
         >
           <SelectScrollUpButton />
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectPrimitive.List className="p-1">
+            {children}
+          </SelectPrimitive.List>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
@@ -184,7 +232,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-11 w-full cursor-default items-center gap-3 rounded-xs py-2 pr-10 pl-4 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md data-highlighted:bg-on-surface/10 data-[selected]:rounded-md data-[selected]:bg-tertiary-container data-[selected]:text-on-tertiary-container data-[selected]:data-highlighted:bg-[color-mix(in_srgb,var(--md-sys-color-on-tertiary-container)_10%,var(--md-sys-color-tertiary-container))] data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "m3-menu-item w-full pr-10 [&_svg:not([class*='size-'])]:size-5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}

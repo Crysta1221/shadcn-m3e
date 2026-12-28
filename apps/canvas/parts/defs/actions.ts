@@ -166,6 +166,26 @@ export const actions: PartDef[] = [
     },
   },
   {
+    slug: "ripple",
+    name: "Ripple",
+    category: "Actions",
+    icon: "touch_app",
+    w: 112,
+    h: 48,
+    appearance: { radius: 12 },
+    props: [
+      { key: "label", label: "Label", kind: "text", default: "Press me" },
+      { key: "disableRipple", label: "Disable ripple", kind: "bool", default: false },
+    ],
+    tree: (p) =>
+      h(
+        "button",
+        { type: "button", className: "state-layer focus-ring relative inline-flex h-12 min-w-28 cursor-pointer items-center justify-center rounded-md bg-secondary-container px-4 text-label-large text-on-secondary-container" },
+        h("Ripple", { disabled: p.b("disableRipple") || undefined }),
+        p.s("label"),
+      ),
+  },
+  {
     slug: "toggle",
     name: "Toggle",
     category: "Actions",

@@ -1,7 +1,11 @@
 "use client"
 
 import * as React from "react"
-import type { DateRange, Matcher } from "react-day-picker"
+import {
+  dateMatchModifiers,
+  type DateRange,
+  type Matcher,
+} from "react-day-picker"
 
 import { Button } from "@/components/m3e/button"
 import { Calendar } from "@/components/m3e/calendar"
@@ -85,17 +89,18 @@ function YearList({
   onCancel: () => void
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
+  const initialYear = Math.max(start, Math.min(selected, end))
   React.useEffect(() => {
-    const selectedYear = ref.current?.querySelector<HTMLElement>(
-      "[data-selected-year]"
+    const option = ref.current?.querySelector<HTMLElement>(
+      '[role="option"][tabindex="0"]'
     )
-    selectedYear?.scrollIntoView({ block: "center" })
-    selectedYear?.focus({ preventScroll: true })
+    option?.scrollIntoView({ block: "center" })
+    option?.focus({ preventScroll: true })
   }, [])
   const years = Array.from({ length: end - start + 1 }, (_, i) => start + i)
 
   return (
-    <ScrollArea className="h-72">
+    <ScrollArea className="h-72 min-h-24">
       <div
         ref={ref}
         role="listbox"
@@ -150,7 +155,7 @@ function YearList({
             key={year}
             role="option"
             aria-selected={year === selected}
-            tabIndex={year === selected ? 0 : -1}
+            tabIndex={year === initialYear ? 0 : -1}
             data-selected-year={year === selected ? "" : undefined}
             variant={year === selected ? "filled" : "text"}
             className={cn(
@@ -210,7 +215,17 @@ type BodyProps = Required<Pick<PickerBase, "startYear" | "endYear">> &
     close: () => void
   }
 
-const invalidDateText = (text: string) => text !== "" && !parseDateInput(text)
+// Both picker presentations use the calendar's matcher semantics for typed dates.
+function unavailable(date: Date | undefined, disabled?: Matcher | Matcher[]) {
+  return !!date && disabled !== undefined && dateMatchModifiers(date, disabled)
+}
+
+function dateError(text: string, disabled?: Matcher | Matcher[]) {
+  if (!text) return undefined
+  const date = parseDateInput(text)
+  if (!date) return "Invalid date format."
+  return unavailable(date, disabled) ? "Date unavailable." : undefined
+}
 
 function PickerBody({
   mode,
@@ -236,7 +251,10 @@ function PickerBody({
   )
   const [view, setView] = React.useState(defaultView)
   const [years, setYears] = React.useState(false)
-  const [texts, setTexts] = React.useState<[string, string]>(["", ""])
+  const [texts, setTexts] = React.useState<[string, string]>(() => [
+    formatDateInput(isRange ? range?.from : single),
+    formatDateInput(range?.to),
+  ])
   const firstField = React.useRef<HTMLInputElement>(null)
   const yearTrigger = React.useRef<HTMLButtonElement>(null)
 
@@ -248,6 +266,9 @@ function PickerBody({
   const complete = isRange ? !!range?.from && !!range?.to : !!single
   const from = isRange ? range?.from : single
   const to = isRange ? range?.to : undefined
+
+  const startError = dateError(texts[0], disabled)
+  const endError = dateError(texts[1], disabled)
 
   const headline = isRange
     ? `${from ? short(from, locale) : "Start date"} – ${to ? short(to, locale) : "End date"}`
@@ -277,6 +298,12 @@ function PickerBody({
   }
   const backwards = isRange && !!from && !!to && to < from
 
+  const canConfirm =
+    complete &&
+    !backwards &&
+    !unavailable(from, disabled) &&
+    !unavailable(to, disabled)
+
   const calendarProps = {
     month,
     onMonthChange: setMonth,
@@ -291,10 +318,10 @@ function PickerBody({
   } as const
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
-          "flex flex-col justify-between pt-4 pr-3 pb-3 pl-6",
+          "flex shrink-0 flex-col justify-between pt-4 pr-3 pb-3 pl-6",
           isRange ? "h-32" : "h-[120px]"
         )}
       >
@@ -325,123 +352,125 @@ function PickerBody({
           </Button>
         </div>
       </div>
-      <div className="h-px bg-outline-variant" />
+      <div className="h-px shrink-0 bg-outline-variant" />
 
-      {view === "calendar" ? (
-        <>
-          <div className="flex h-12 items-center justify-between pr-3 pl-3">
-            <Button
-              ref={yearTrigger}
-              variant="text"
-              size="sm"
-              aria-expanded={years}
-              className="text-on-surface-variant"
-              onClick={() => setYears((y) => !y)}
-            >
-              {month.toLocaleDateString(locale, {
-                month: "long",
-                year: "numeric",
-              })}
-              <Icon
-                name="arrow_drop_down"
-                className={cn(
-                  "transition-transform motion-spatial-fast",
-                  years && "rotate-180"
-                )}
+      <div
+        data-slot="date-picker-content"
+        className="flex min-h-40 flex-1 flex-col overflow-y-auto"
+      >
+        {view === "calendar" ? (
+          <>
+            <div className="flex h-12 shrink-0 items-center justify-between pr-3 pl-3">
+              <Button
+                ref={yearTrigger}
+                variant="text"
+                size="sm"
+                aria-expanded={years}
+                className="text-on-surface-variant"
+                onClick={() => setYears((y) => !y)}
+              >
+                {month.toLocaleDateString(locale, {
+                  month: "long",
+                  year: "numeric",
+                })}
+                <Icon
+                  name="arrow_drop_down"
+                  className={cn(
+                    "transition-transform motion-spatial-fast",
+                    years && "rotate-180"
+                  )}
+                />
+              </Button>
+              {!years && (
+                <div className="flex">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Previous month"
+                    className="text-on-surface-variant"
+                    onClick={() => setMonth((m) => addMonths(m, -1))}
+                  >
+                    <Icon name="chevron_left" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Next month"
+                    className="text-on-surface-variant"
+                    onClick={() => setMonth((m) => addMonths(m, 1))}
+                  >
+                    <Icon name="chevron_right" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            {years ? (
+              <YearList
+                selected={month.getFullYear()}
+                start={startYear}
+                end={endYear}
+                onCancel={() => {
+                  setYears(false)
+                  yearTrigger.current?.focus()
+                }}
+                onSelect={(y) => {
+                  setMonth(new Date(y, month.getMonth(), 1))
+                  yearTrigger.current?.focus()
+                  setYears(false)
+                }}
               />
-            </Button>
-            {!years && (
-              <div className="flex">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Previous month"
-                  className="text-on-surface-variant"
-                  onClick={() => setMonth((m) => addMonths(m, -1))}
-                >
-                  <Icon name="chevron_left" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Next month"
-                  className="text-on-surface-variant"
-                  onClick={() => setMonth((m) => addMonths(m, 1))}
-                >
-                  <Icon name="chevron_right" />
-                </Button>
-              </div>
+            ) : isRange ? (
+              <Calendar
+                {...calendarProps}
+                mode="range"
+                selected={range}
+                onSelect={setRange}
+              />
+            ) : (
+              <Calendar
+                {...calendarProps}
+                mode="single"
+                required
+                selected={single}
+                onSelect={setSingle}
+              />
             )}
-          </div>
-          {years ? (
-            <YearList
-              selected={month.getFullYear()}
-              start={startYear}
-              end={endYear}
-              onCancel={() => {
-                setYears(false)
-                yearTrigger.current?.focus()
-              }}
-              onSelect={(y) => {
-                setMonth(new Date(y, month.getMonth(), 1))
-                yearTrigger.current?.focus()
-                setYears(false)
-              }}
-            />
-          ) : isRange ? (
-            <Calendar
-              {...calendarProps}
-              mode="range"
-              selected={range}
-              onSelect={setRange}
-            />
-          ) : (
-            <Calendar
-              {...calendarProps}
-              mode="single"
-              required
-              selected={single}
-              onSelect={setSingle}
-            />
-          )}
-        </>
-      ) : (
-        <div className="flex flex-col gap-4 px-6 py-6">
-          <TextField
-            label={isRange ? "Start date" : "Date"}
-            placeholder="mm/dd/yyyy"
-            supportingText="mm/dd/yyyy"
-            inputMode="numeric"
-            ref={firstField}
-            value={texts[0]}
-            error={invalidDateText(texts[0])}
-            errorText="Invalid date format."
-            onChange={(e) => type(0, e.target.value)}
-          />
-          {isRange && (
+          </>
+        ) : (
+          <div className="flex flex-col gap-4 px-6 py-6">
             <TextField
-              label="End date"
+              label={isRange ? "Start date" : "Date"}
               placeholder="mm/dd/yyyy"
               supportingText="mm/dd/yyyy"
               inputMode="numeric"
-              value={texts[1]}
-              error={invalidDateText(texts[1]) || backwards}
-              errorText={
-                backwards
-                  ? "End date is before the start."
-                  : "Invalid date format."
-              }
-              onChange={(e) => type(1, e.target.value)}
+              ref={firstField}
+              value={texts[0]}
+              error={!!startError}
+              errorText={startError}
+              onChange={(e) => type(0, e.target.value)}
             />
-          )}
-        </div>
-      )}
-
-      <div className="flex justify-end gap-2 px-6 pt-2 pb-6">
+            {isRange && (
+              <TextField
+                label="End date"
+                placeholder="mm/dd/yyyy"
+                supportingText="mm/dd/yyyy"
+                inputMode="numeric"
+                value={texts[1]}
+                error={!!endError || backwards}
+                errorText={
+                  backwards ? "End date is before the start." : endError
+                }
+                onChange={(e) => type(1, e.target.value)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 justify-end gap-2 px-6 pt-2 pb-6">
         <DialogClose render={<Button variant="text" />}>Cancel</DialogClose>
         <Button
           variant="text"
-          disabled={!complete || backwards}
+          disabled={!canConfirm}
           onClick={() => {
             if (isRange && range?.from && range.to)
               onConfirm({ from: range.from, to: range.to })
@@ -452,7 +481,7 @@ function PickerBody({
           OK
         </Button>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -490,7 +519,7 @@ function DatePickerModal(props: DatePickerModalProps) {
       {trigger && <DialogTrigger render={trigger} />}
       <DialogContent
         showCloseButton={false}
-        className="w-[360px] max-w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[360px]"
+        className="w-[360px] max-w-[calc(100%-2rem)] gap-0 p-0 sm:max-w-[360px]"
       >
         <PickerBody
           mode={rest.mode ?? "single"}
@@ -534,17 +563,19 @@ export type DatePickerProps = {
  * The docked date picker: a text field you can type a date into, and a
  * calendar in a popup under it.
  */
-function DatePicker({
-  value,
-  defaultValue,
-  onValueChange,
-  label = "Date",
-  placeholder = "mm/dd/yyyy",
-  disabled,
-  disabledDates,
-  className,
-}: DatePickerProps) {
-  const controlled = value !== undefined
+function DatePicker(props: DatePickerProps) {
+  const {
+    value,
+    defaultValue,
+    onValueChange,
+    label = "Date",
+    placeholder = "mm/dd/yyyy",
+    disabled,
+    disabledDates,
+    className,
+  } = props
+  // A controlled field can be empty. Its old internal value must never resurface.
+  const controlled = "value" in props
   const [internal, setInternal] = React.useState(defaultValue)
   const date = controlled ? value : internal
   const [text, setText] = React.useState(formatDateInput(date))
@@ -552,13 +583,17 @@ function DatePicker({
   const [open, setOpen] = React.useState(false)
   const anchor = React.useRef<HTMLDivElement>(null)
 
+  if (disabled && open) setOpen(false)
+
   // the date changed from outside: show it
   if (seen?.getTime() !== date?.getTime()) {
     setSeen(date)
     setText(formatDateInput(date))
   }
 
+  const error = dateError(text, disabledDates)
   const commit = (next: Date | undefined) => {
+    if (disabled || unavailable(next, disabledDates)) return
     if (!controlled) setInternal(next)
     onValueChange?.(next)
   }
@@ -572,8 +607,11 @@ function DatePicker({
           inputMode="numeric"
           disabled={disabled}
           value={text}
-          error={text !== "" && !parseDateInput(text)}
-          errorText="Invalid date format."
+          error={!!error}
+          errorText={error}
+          onBlur={() => {
+            if (controlled && !error) setText(formatDateInput(date))
+          }}
           onChange={(e) => {
             const next = e.target.value
             setText(next)
@@ -583,6 +621,7 @@ function DatePicker({
           }}
           trailingIcon={
             <PopoverTrigger
+              disabled={disabled}
               render={
                 <Button
                   variant="ghost"
@@ -611,6 +650,9 @@ function DatePicker({
           disabled={disabledDates}
           className="p-3"
           onSelect={(next) => {
+            // Reselecting the same day must discard the draft even when the
+            // timestamp stays unchanged. A controlled host owns the final date.
+            setText(formatDateInput(controlled ? date : next))
             commit(next)
             setOpen(false)
           }}

@@ -4,8 +4,8 @@
  *  - `baseline`: the official static scheme (Compose Material3 tokens, with the
  *    expressive on-container tones), see `./baseline.ts`
  *  - everything else: dynamic schemes from a seed, built with Google's
- *    material-color-utilities. Like Compose's `MaterialExpressiveTheme`, light
- *    schemes take the on-*-container roles from tone 30 of their palette.
+ *    material-color-utilities. MCU pairs each container with its foreground
+ *    so adaptive and monochrome schemes retain their intended contrast.
  *    The 2021 spec is the default (what Compose uses); the 2025 spec can be
  *    picked for the tonal-spot/expressive/vibrant/neutral variants.
  *
@@ -63,7 +63,10 @@ export const isOneOf = <T extends string>(
 ): v is T => typeof v === "string" && list.some((x) => x === v)
 
 export const isContrastLevel = (v: unknown): v is ContrastLevel =>
-  typeof v === "string" && v in CONTRAST_LEVELS
+  typeof v === "string" && Object.hasOwn(CONTRAST_LEVELS, v)
+
+export const isHexColor = (value: unknown): value is string =>
+  typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
 
 export const SPEC_VERSIONS = ["2021", "2025"] as const
 export type SpecVersion = (typeof SPEC_VERSIONS)[number]
@@ -157,15 +160,6 @@ export function generateScheme(opts: SchemeOptions): ColorScheme {
   const out: ColorScheme = Object.fromEntries(
     ROLES.map(([name, color]) => [name, hexFromArgb(color.getArgb(scheme))])
   )
-  // M3 Expressive (Compose expressiveLightColorScheme): on-container = tone 30
-  if (!dark && (opts.spec ?? "2021") === "2021" && contrast === "standard") {
-    out["on-primary-container"] = hexFromArgb(scheme.primaryPalette.tone(30))
-    out["on-secondary-container"] = hexFromArgb(
-      scheme.secondaryPalette.tone(30)
-    )
-    out["on-tertiary-container"] = hexFromArgb(scheme.tertiaryPalette.tone(30))
-    out["on-error-container"] = hexFromArgb(scheme.errorPalette.tone(30))
-  }
   // 2021 has no *-dim roles
   for (const k of ["primary", "secondary", "tertiary", "error"]) {
     out[`${k}-dim`] ??= out[k]

@@ -8,7 +8,10 @@ function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
   return (
     <RadioGroupPrimitive
       data-slot="radio-group"
-      className={cn("grid w-full gap-4", className)}
+      className={cn(
+        "grid w-full auto-rows-[minmax(var(--m3-target-size),auto)] items-center gap-x-4",
+        className
+      )}
       {...props}
     />
   )
@@ -20,11 +23,14 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
     <RadioPrimitive.Root
       data-slot="radio-group-item"
       className={cn(
-        "group/radio-group-item peer state-layer-circle relative flex aspect-square size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-on-surface-variant transition-shape outline-none state-layer-on-surface",
-        "after:absolute after:-inset-[14px] focus-visible:outline-3 focus-visible:outline-offset-10 focus-visible:outline-secondary",
+        "group/radio-group-item peer state-layer-circle relative flex aspect-square size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-on-surface-variant transition-colors motion-effects-default outline-none state-layer-on-surface not-aria-invalid:data-unchecked:hover:border-on-surface not-aria-invalid:data-unchecked:focus-visible:border-on-surface not-aria-invalid:data-unchecked:data-press:border-on-surface",
+        // A label owns the entire row. Only bare radios need extra space
+        // around the 20dp ring for their independent horizontal hit area.
+        "[[data-slot=label]>&]:after:w-full [[data-slot=radio-group]>&]:mx-[max(0px,calc(var(--m3-target-size)/2-10px))]",
+        "m3-touch-target focus-visible:outline-3 focus-visible:outline-offset-10 focus-visible:outline-secondary",
         "data-checked:border-primary data-checked:state-layer-primary",
         "aria-invalid:border-error",
-        "data-disabled:cursor-not-allowed data-disabled:border-on-surface/38",
+        "m3-disabled:cursor-not-allowed m3-disabled:border-on-surface/38",
         className
       )}
       {...props}
@@ -33,7 +39,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
       <RadioPrimitive.Indicator
         data-slot="radio-group-indicator"
         keepMounted
-        className="size-2.5 scale-0 rounded-full bg-primary transition-transform duration-(--md-sys-motion-spring-fast-spatial-duration) ease-spatial-fast group-aria-invalid/radio-group-item:bg-error group-data-disabled/radio-group-item:bg-on-surface/38 data-checked:scale-100"
+        className="size-2.5 scale-0 rounded-full bg-primary transition-transform duration-(--md-sys-motion-spring-fast-spatial-duration) ease-spatial-fast group-aria-invalid/radio-group-item:bg-error group-m3-disabled/radio-group-item:bg-on-surface/38 data-checked:scale-100"
       />
     </RadioPrimitive.Root>
   )

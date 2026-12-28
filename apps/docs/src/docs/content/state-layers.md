@@ -27,19 +27,28 @@ Use `state-layer-<color>` to overlay another color, and `state-layer-circle` for
 
 ## Pressed state
 
-Components set `data-press` on themselves while pressed, and keep it for at least 225ms so a fast click still shows the whole shape morph. Style it instead of `:active`:
+Components set `data-press` while a pointer or activation key is held. Release, cancellation, focus loss or a new press clears that state. Use `data-press` for styling. The ripple can finish after release. Synthetic clicks without a physical press still show a ripple.
 
 ```tsx
-<button className="transition-shape rounded-full data-press:rounded-lg">
+<button className="relative transition-shape rounded-full data-press:rounded-lg">
+  <Ripple />
   Press me
 </button>
 ```
 
-A pointer press starts it at once, Space holds it until the key is released, Enter holds it for the minimum time.
+On a quick tap, Button and Toggle can keep moving toward their pressed corners after `data-press` clears. Standard horizontal groups can also keep expanding the item. The temporary `data-press-shape` attribute lets each transition reach at least 75% of its travel before reversing. Clicks, selection and the state layer respond immediately. A longer press that has already reached the threshold needs no extra wait.
+
+Cancellation, focus loss, disabling the control or starting a new press interrupts this feedback. Reduced motion skips the shape hold. The ripple runs independently. Space holds it until key release and Enter triggers it on click.
 
 ## Ripple
 
-`Ripple` is a port of Material Web's `<md-ripple>`: a soft-edged circle starts at the press position, grows past the corners while it travels to the centre (450ms), fades in over 105ms and out over 375ms. Touch presses wait 150ms, so scrolling never lights up a button.
+`Ripple` is a port of Material Web's `<md-ripple>`. A soft-edged circle starts at the press position, grows past the corners as it travels to the centre (450ms), fades in over 105ms and fades out over 375ms.
+
+The 225ms minimum starts when the ripple appears. Release after 30ms and the ripple waits another 195ms before fading out. Release after 225ms or more and the fade starts immediately. Reduced motion shortens the animations but keeps the same minimum.
+
+On touch, the ripple waits up to 150ms to avoid flashing during a scroll. This delay does not count toward the minimum. A quick tap starts the ripple on release. Cancelling the touch during the delay skips it entirely.
+
+When a control becomes the current destination or active tab, the ripple can fade early to make the new state clear.
 
 ```tsx
 import { Ripple } from "@/components/m3e/ripple"
@@ -71,3 +80,9 @@ The ripple attaches to its parent, so the parent needs `position: relative` and 
   …
 </Card>
 ```
+
+If the card contains a `Button`, pressing the button gives feedback only on
+the button. With `disableRipple`, its corners still change and the card stays
+quiet. Pressing plain text or an icon on the card gives feedback on the card.
+This applies to controls that track presses through `Ripple`. Events still
+bubble, so handle the card's click separately if the two actions differ.

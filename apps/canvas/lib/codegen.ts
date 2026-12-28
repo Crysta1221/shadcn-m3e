@@ -41,7 +41,7 @@ import {
 } from "./tokens";
 import { EXTERNAL } from "../parts/externals";
 import { FILE_OF } from "../parts/files.generated";
-import { inlineNode, itemOfFile, namesIn } from "../parts/print";
+import { importName, inlineNode, itemOfFile, namesIn } from "../parts/print";
 import { appearanceOf } from "../parts/appearance";
 import { imageKeys, partBySlug, treeOf } from "../parts/registry";
 import { fullWidth, roleOf } from "../parts/role";
@@ -159,8 +159,7 @@ const buttonVariant = (v: Variant) => str(v);
 
 class Ctx {
   imports: Imports = new Map();
-  /** `<Toaster />` has to be rendered once for a snackbar to show */
-  usesToast = false;
+  needsToastHost = false;
   /** the modules the code imports from, with the names it takes from each */
   use(...names: string[]) {
     for (const n of names) {
@@ -168,7 +167,8 @@ class Ctx {
       const source = EXTERNAL[n] ?? (file ? `@/components/m3e/${file}` : undefined);
       if (!source) continue;
       const set = this.imports.get(source) ?? new Set<string>();
-      set.add(n);
+      if (n === "toastManager") this.needsToastHost = true;
+      set.add(importName(n));
       this.imports.set(source, set);
     }
   }
@@ -278,7 +278,6 @@ function jsx(it: Item, c: Ctx, widths: Record<string, number>): string {
     }
     case "snackbar": {
       c.use("Button", "toast");
-      c.usesToast = true;
       const action = it.supporting ? `, { action: { label: ${str(it.supporting)}, onClick: () => {} } }` : "";
       return `<Button variant="tonal" onClick={() => toast(${str(label)}${action})}>Show snackbar</Button>`;
     }
@@ -540,6 +539,11 @@ export function buildCode(doc: Doc, widths: Record<string, number>, onlyFrameId?
     const bg = frame.bg ? `bg-${role(frame.bg)}` : "bg-surface";
     const input = hides ? " onWheelCapture={() => { pointerScroll.current = true }} onTouchStartCapture={() => { pointerScroll.current = true }} onKeyDownCapture={() => { pointerScroll.current = false; setBarsHidden(false) }}" : "";
     const open = `<div className=${str(`relative overflow-hidden ${bg} w-[${w}px] h-[${h}px]`)}${input}>`;
+    if (c.needsToastHost) {
+      c.use("ToastHost");
+      body.push("<ToastHost />");
+      c.needsToastHost = false;
+    }
     const inner = [open, ...body, "</div>"].join("");
     if (folds || hides) c.imports.set("react", new Set(["useRef", "useState"]));
     const state = [
@@ -563,7 +567,7 @@ export function buildCode(doc: Doc, widths: Record<string, number>, onlyFrameId?
     `// 2. ${install}`,
     `// 3. Wrap your app once:  <M3eProvider theme={{ defaultTheme: { source: { primary: ${str(seed)} }${doc.theme && doc.theme.contrast !== "standard" ? `, contrast: ${str(doc.theme.contrast)}` : ""} } }}>…</M3eProvider>`,
     ...(packages.length ? [`// 4. bun add ${packages.join(" ")}`] : []),
-    ...(c.usesToast ? [`// ${packages.length ? 5 : 4}. Render <Toaster /> (from @/components/m3e/sonner) once, so snackbars show.`] : []),
+    ...(c.imports.has("@/components/m3e/sonner") ? [`// ${packages.length ? 5 : 4}. Render <Toaster /> (from @/components/m3e/sonner) once, so snackbars show.`] : []),
   ];
   const code = [...header, "", ...lines, ...(lines.length ? [""] : []), screens.join("\n\n"), ""].join("\n");
   return { code, install };

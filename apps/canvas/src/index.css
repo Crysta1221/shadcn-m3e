@@ -430,6 +430,12 @@ input.m3-number {
   display: none !important;
 }
 
+/* The preview box stays narrow even when the editor reaches the desktop breakpoint. */
+[data-contained] [data-slot="toast-viewport"] {
+  inset-inline: 1rem;
+  width: auto;
+}
+
 /* The app's mark where it leads somewhere: the layers inside it give way to the icon of the
    place while the control is pointed at or holds the keyboard focus. */
 .m3e-logo-glyph {

@@ -145,6 +145,13 @@ updateTheme({ motion: "standard", shapeScale: 0.6 })
 
 The scheme is written before the first paint, so a saved theme never flashes the baseline colors.
 
+With persistence enabled, `resetTheme()` immediately clears the active storage
+key, even if the same action closes the provider. A callback from a previous
+account cannot reset the current one. Changes from `updateTheme()` and
+`setSeedColor()` are saved after React commits the edit. Keep the provider
+mounted through that commit when saving changes. If storage is blocked, the
+theme still changes in memory.
+
 `ColorModeProvider`:
 
 | Prop                        | Default        |                                                      |
@@ -167,6 +174,19 @@ import { M3ThemeScope } from "@/components/m3e/m3-theme-scope"
 ```
 
 Light and dark still follow the page. Anything that uses the M3 roles picks the scope up; the shadcn aliases (`bg-background`, `bg-muted`) stay on the page theme.
+
+Portals use the colors of their DOM container. To keep dialogs and menus in a
+scope, give `PortalContainer` an element inside `M3ThemeScope`. Pass `null` while
+that element mounts. Without a container provider, overlays use the page theme.
+Mount a single snackbar host per application.
+
+Use one root theme provider per document. Changing `storageKey` loads the new
+key’s theme or the defaults. A save or reset in the same event still applies
+to the previous key. Callbacks retained from a previous key become inactive.
+Disabling persistence
+starts an in-memory theme with the defaults. A new color selection or reset
+supersedes a pending image extraction. A preview belongs to its mounted image
+picker, so leaving that picker discards pending results.
 
 ## Using the colors
 

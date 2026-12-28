@@ -5,6 +5,8 @@ import { Toggle } from "@/components/m3e/toggle"
 
 export const meta = {
   title: "Standard, vibrant and vertical",
+  description:
+    "Use Left and Right in a horizontal toolbar or Up and Down in a vertical toolbar.",
 }
 
 export default function Demo() {

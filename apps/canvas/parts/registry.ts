@@ -115,7 +115,8 @@ export function viewOf(def: PartDef, values?: PropValues, appearance?: Appearanc
   const p = reader(def, values);
   const open = def.open;
   const selfOpens = live && !!open && open.trigger !== "hide";
-  const tree = applyAppearance(def.view && !selfOpens ? def.view(p, screen) : def.tree(p), appearance, def.appearance?.target);
+  const draw = selfOpens ? open.live : def.view;
+  const tree = applyAppearance(draw ? draw(p, screen) : def.tree(p), appearance, def.appearance?.target);
   if (!open) return tree;
   const { w, h: height, ax, ay } = open.box(p);
   const box = { width: screen ? Math.min(w, screen.w) : w, height: screen ? Math.min(height, screen.h) : height, ax, ay };

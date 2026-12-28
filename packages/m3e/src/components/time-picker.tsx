@@ -32,39 +32,40 @@ function polar(angleDeg: number, radius: number) {
   }
 }
 
-// Keep partial edits local so clearing a field or typing a leading zero
-// doesn't immediately restore the previous two-digit value.
-function TimeInput({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-  ...props
-}: Pick<React.ComponentProps<"input">, "className" | "onFocus"> & {
-  label: string
-  value: number
-  min: number
-  max: number
-  onChange: (n: number) => void
-}) {
-  const [draft, setDraft] = React.useState<string | null>(null)
-  return (
-    <input
-      inputMode="numeric"
-      aria-label={label}
-      value={draft ?? pad(value)}
-      onBlur={() => setDraft(null)}
-      onChange={(event) => {
-        const text = event.target.value.replace(/\D/g, "").slice(-2)
-        const n = Number(text)
-        if (n > max) return
-        setDraft(text)
-        if (text && n >= min) onChange(n)
-      }}
-      {...props}
-    />
-  )
+// Keep partial edits across blur, but let a new controlled value or a
+// switch back to the visual picker supersede the draft.
+function useTimeInput(
+  value: number,
+  min: number,
+  max: number,
+  editing: boolean,
+  commit: (n: number) => number,
+  display = value
+) {
+  const [draft, setDraft] = React.useState<{
+    text: string
+    value: number
+    max: number
+  } | null>(null)
+  if (draft && (!editing || draft.value !== value || draft.max !== max))
+    setDraft(null)
+  const valid = (s: string) => s !== "" && Number(s) >= min && Number(s) <= max
+  const text = draft?.text ?? pad(display)
+  const invalid = !valid(text)
+  return {
+    value: text,
+    "aria-invalid": invalid,
+    onBlur: () => {
+      if (!invalid) setDraft(null)
+    },
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const next = event.target.value.replace(/\D/g, "").slice(-2)
+      // Compare the committed hour in 24-hour time, even when both periods
+      // display the same digits.
+      const expected = valid(next) ? commit(Number(next)) : value
+      setDraft({ text: next, value: expected, max })
+    },
+  }
 }
 
 type TimePickerProps = Omit<
@@ -124,11 +125,27 @@ function TimePicker({
     // keep AM/PM when choosing on a 12-hour dial
     const hours = hour24 ? h : (h % 12) + (pm ? 12 : 0)
     commit({ ...value, hours })
+    return hours
+  }
+  const setMinute = (minutes: number) => {
+    commit({ ...value, minutes })
+    return minutes
   }
   const setPeriod = (toPm: boolean) => {
     if (toPm === pm) return
     commit({ ...value, hours: (value.hours + 12) % 24 })
   }
+  const hour = useTimeInput(
+    value.hours,
+    hour24 ? 0 : 1,
+    hour24 ? 23 : 12,
+    mode === "input",
+    setHour,
+    shownHours
+  )
+  const minute = useTimeInput(value.minutes, 0, 59, mode === "input", setMinute)
+  const errorId = React.useId()
+  const invalid = hour["aria-invalid"] || minute["aria-invalid"]
 
   const fromPointer = (e: React.PointerEvent, finish: boolean) => {
     const box = dial.current!.getBoundingClientRect()
@@ -204,11 +221,12 @@ function TimePicker({
 
   const box = (f: Field) =>
     cn(
-      "grid h-20 w-24 cursor-pointer place-items-center rounded-lg text-display-large tabular-nums focus-ring transition-colors motion-effects-fast outline-none",
+      "grid h-20 w-24 cursor-pointer place-items-center rounded-sm text-display-large tabular-nums focus-ring transition-colors motion-effects-fast outline-none",
       mode === "input" && "h-[72px] text-display-medium",
+      mode === "dial" && hour24 && "w-[114px]",
       field === f
         ? "bg-primary-container text-on-primary-container"
-        : "bg-surface-container-lowest text-on-surface"
+        : "bg-surface-container-highest text-on-surface"
     )
 
   const compact = inline && mode === "scroll"
@@ -276,7 +294,7 @@ function TimePicker({
             <ScrollField
               label="Minutes"
               value={value.minutes}
-              onValueChange={(minutes) => commit({ ...value, minutes })}
+              onValueChange={setMinute}
               loop
               digits={2}
             />
@@ -299,17 +317,16 @@ function TimePicker({
               </button>
             ) : (
               <div className="flex flex-col gap-1">
-                <TimeInput
-                  label="Hour"
+                <input
+                  {...hour}
+                  inputMode="numeric"
+                  aria-label="Hour"
+                  aria-describedby={hour["aria-invalid"] ? errorId : undefined}
                   className={cn(box("hours"), "w-24 text-center")}
-                  value={shownHours}
-                  min={hour24 ? 0 : 1}
-                  max={hour24 ? 23 : 12}
                   onFocus={(event) => {
                     setField("hours")
                     event.currentTarget.select()
                   }}
-                  onChange={setHour}
                 />
                 <span className="text-body-small text-on-surface-variant">
                   Hour
@@ -342,17 +359,18 @@ function TimePicker({
               </button>
             ) : (
               <div className="flex flex-col gap-1">
-                <TimeInput
-                  label="Minute"
+                <input
+                  {...minute}
+                  inputMode="numeric"
+                  aria-label="Minute"
+                  aria-describedby={
+                    minute["aria-invalid"] ? errorId : undefined
+                  }
                   className={cn(box("minutes"), "w-24 text-center")}
-                  value={value.minutes}
-                  min={0}
-                  max={59}
                   onFocus={(event) => {
                     setField("minutes")
                     event.currentTarget.select()
                   }}
-                  onChange={(minutes) => commit({ ...value, minutes })}
                 />
                 <span className="text-body-small text-on-surface-variant">
                   Minute
@@ -371,7 +389,7 @@ function TimePicker({
               role="radiogroup"
               aria-label="AM or PM"
               className={cn(
-                "flex w-13 flex-col gap-2",
+                "flex w-13 flex-col overflow-hidden rounded-sm border border-outline",
                 compact
                   ? "h-24 w-10 pb-2"
                   : mode === "scroll"
@@ -391,10 +409,10 @@ function TimePicker({
                     type="button"
                     onClick={() => setPeriod(p === "PM")}
                     className={cn(
-                      "state-layer relative flex-1 cursor-pointer overflow-hidden text-label-large focus-ring transition-colors motion-effects-fast outline-none",
+                      "state-layer relative flex-1 cursor-pointer overflow-hidden text-title-medium focus-ring transition-colors motion-effects-default outline-none first:border-b first:border-outline",
                       on
-                        ? "rounded-md bg-primary-container text-on-primary-container"
-                        : "rounded-3xl bg-surface-container-lowest text-on-surface"
+                        ? "bg-tertiary-container text-on-tertiary-container"
+                        : "text-on-surface-variant"
                     )}
                   >
                     <Ripple />
@@ -407,6 +425,16 @@ function TimePicker({
           {compact && switchButton}
         </div>
       </div>
+
+      {mode === "input" && invalid && (
+        <p id={errorId} role="alert" className="text-body-small text-error">
+          {hour["aria-invalid"] &&
+            (hour24
+              ? "Enter an hour from 00 to 23. "
+              : "Enter an hour from 1 to 12. ")}
+          {minute["aria-invalid"] && "Enter minutes from 00 to 59."}
+        </p>
+      )}
 
       {mode === "dial" && (
         <div
@@ -454,21 +482,21 @@ function TimePicker({
             aria-hidden
             className={cn(
               "pointer-events-none absolute top-1/2 left-1/2 size-0",
-              !dragging && "transition-transform motion-spatial-fast"
+              !dragging && "transition-transform motion-spatial-default"
             )}
             style={{ transform: `rotate(${angle}deg)` }}
           >
             <span
               className={cn(
                 "absolute bottom-0 -left-px w-0.5 bg-primary",
-                !dragging && "transition-[height] motion-spatial-fast"
+                !dragging && "transition-[height] motion-spatial-default"
               )}
               style={{ height: selectedRadius }}
             />
             <span
               className={cn(
                 "absolute top-0 left-0 grid place-items-center rounded-full bg-primary",
-                !dragging && "transition-transform motion-spatial-fast"
+                !dragging && "transition-transform motion-spatial-default"
               )}
               style={{
                 width: HANDLE,
@@ -485,7 +513,10 @@ function TimePicker({
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-1/2 size-2 -translate-1/2 rounded-full bg-primary"
           />
-          <div key={field} className="animate-in duration-200 fade-in-0">
+          <div
+            key={field}
+            className="animate-in duration-(--md-sys-motion-spring-default-effects-duration) ease-effects-default fade-in-0"
+          >
             {labels.map((l) => {
               const p = polar(l.angle, l.r)
               const selected =
@@ -519,7 +550,13 @@ function TimePicker({
               <Button variant="text" onClick={onCancel}>
                 Cancel
               </Button>
-              <Button variant="text" onClick={() => onConfirm?.(value)}>
+              <Button
+                variant="text"
+                disabled={invalid}
+                onClick={() => {
+                  if (!invalid) onConfirm?.(value)
+                }}
+              >
                 OK
               </Button>
             </div>

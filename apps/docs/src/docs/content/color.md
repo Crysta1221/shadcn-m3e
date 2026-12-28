@@ -55,6 +55,6 @@ The shadcn/ui variables (`--background`, `--primary`, `--muted`, `--accent`…) 
 
 Colors are generated at runtime, see [Theming](/docs/theming). The default is the official **baseline** scheme (the `#6750A4` purple); anything else is computed by material-color-utilities.
 
-- **Light** schemes take the `on-*-container` roles from tone 30, like Compose's expressive theme.
+- The **static expressive baseline** uses tone 30 for `on-*-container` roles in light mode. Dynamic schemes use the foreground roles calculated by Material Color Utilities (MCU) to preserve contrast across adaptive and monochrome variants.
 - **Contrast** comes in `standard`, `medium` and `high`.
 - **Spec** `2021` (what Compose uses) or `2025`.

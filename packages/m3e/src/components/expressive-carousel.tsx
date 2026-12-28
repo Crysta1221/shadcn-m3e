@@ -37,23 +37,33 @@ function ExpressiveCarousel({
   gap = 8,
   className,
   children,
+  ref,
   ...props
 }: CarouselProps) {
   const items = React.Children.toArray(children)
   const count = items.length
   const rootRef = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(ref, () => rootRef.current!, [])
   const nodes = React.useRef<(HTMLDivElement | null)[]>([])
   const [width, setWidth] = React.useState(0)
+  const [reduced, setReduced] = React.useState(false)
 
   React.useLayoutEffect(() => {
     const el = rootRef.current
     if (!el) return undefined
+    const motion = matchMedia("(prefers-reduced-motion: reduce)")
+    const updateMotion = () => setReduced(motion.matches)
+    updateMotion()
+    motion.addEventListener("change", updateMotion)
     const ro = new ResizeObserver(([e]) =>
       setWidth(Math.round(e.contentRect.width))
     )
     ro.observe(el)
     setWidth(Math.round(el.getBoundingClientRect().width))
-    return () => ro.disconnect()
+    return () => {
+      ro.disconnect()
+      motion.removeEventListener("change", updateMotion)
+    }
   }, [])
 
   // keylines
@@ -80,62 +90,72 @@ function ExpressiveCarousel({
   // As in Compose carousel Strategy, move the focal range all the way
   // to the last item. A trailing preview must also be reachable at full size.
   const maxIndex = geo ? Math.max(0, count - geo.big) : 0
-  const layout = React.useCallback(
-    (scrollLeft: number) => {
-      if (!geo || step <= 0) return
-      const raw = scrollLeft / step
-      const position = Math.max(
-        0,
-        Math.min(
-          maxIndex,
-          Math.abs(scrollLeft - Math.round(raw) * step) < 1
-            ? Math.round(raw)
-            : raw
-        )
+  const layout = (el: HTMLDivElement) => {
+    if (!geo || reduced || step <= 0) return
+    const scrollLeft = Math.abs(el.scrollLeft)
+    const direction = getComputedStyle(el).direction === "rtl" ? -1 : 1
+    const raw = scrollLeft / step
+    const position = Math.max(
+      0,
+      Math.min(
+        maxIndex,
+        Math.abs(scrollLeft - Math.round(raw) * step) < 1
+          ? Math.round(raw)
+          : raw
       )
-      const from = Math.floor(position)
-      const to = Math.min(maxIndex, from + 1)
-      const widthAt = (i: number, first: number) => {
-        if (i >= first && i < first + geo.big) return geo.large
-        const before = i < first
-        const distance = before ? first - i : i - first - geo.big + 1
-        const edge = before ? first === maxIndex : first === 0
-        if (distance === 1) {
-          if (geo.medium === geo.small && first > 0 && first < maxIndex)
-            return Math.max(0, (geo.small - gap) / 2)
-          return edge || !before ? geo.medium : geo.small
-        }
-        if (distance === 2 && edge && geo.medium !== geo.small) return geo.small
-        return 0
+    )
+    const from = Math.floor(position)
+    const to = Math.min(maxIndex, from + 1)
+    const widthAt = (i: number, first: number) => {
+      if (i >= first && i < first + geo.big) return geo.large
+      const before = i < first
+      const distance = before ? first - i : i - first - geo.big + 1
+      const edge = before ? first === maxIndex : first === 0
+      if (distance === 1) {
+        // Hero has room for one 40-56dp preview. Keep it ahead until the last snap.
+        if (geo.medium === geo.small && before && !edge) return 0
+        return edge || !before ? geo.medium : geo.small
       }
-      let x = 0
-      for (let i = 0; i < count; i++) {
-        const node = nodes.current[i]
-        if (!node) continue
-        const a = widthAt(i, from)
-        const b = widthAt(i, to)
-        const w = lerp(a, b, position - from)
-        node.style.width = `${w}px`
-        node.style.transform = `translateX(${x}px)`
-        node.style.visibility = w < 1 ? "hidden" : "visible"
-        node.dataset.size =
-          w >= geo.large - 1 ? "large" : w > geo.small + 1 ? "medium" : "small"
-        // Interpolate the gaps too, so entering items don't shift the row.
-        x += w + lerp(a ? gap : 0, b ? gap : 0, position - from)
-      }
-    },
-    [geo, step, count, gap, maxIndex]
-  )
+      if (distance === 2 && edge && geo.medium !== geo.small) return geo.small
+      return 0
+    }
+    let x = 0
+    for (let i = 0; i < count; i++) {
+      const node = nodes.current[i]
+      if (!node) continue
+      const a = widthAt(i, from)
+      const b = widthAt(i, to)
+      const w = lerp(a, b, position - from)
+      node.style.width = `${w}px`
+      node.style.transform = `translateX(${direction * x}px)`
+      node.style.visibility = w < 1 ? "hidden" : "visible"
+      node.dataset.size =
+        w >= geo.large - 1 ? "large" : w > geo.small + 1 ? "medium" : "small"
+      // Interpolate the gaps too, so entering items don't shift the row.
+      x += w + lerp(a ? gap : 0, b ? gap : 0, position - from)
+    }
+  }
 
   const scrollerRef = React.useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
-    layout(scrollerRef.current?.scrollLeft ?? 0)
-  }, [layout])
+    if (scrollerRef.current) layout(scrollerRef.current)
+  })
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
+    event.preventDefault()
+    // Arrow keys move physically left/right, including on negative RTL tracks.
+    event.currentTarget.scrollBy({
+      left: event.key === "ArrowRight" ? step : -step,
+      behavior: reduced ? "instant" : "smooth",
+    })
+  }
 
   if (variant === "uncontained" || variant === "full-screen") {
     // full-screen items take the whole track width; before the first
     // measurement 100% already puts them there
-    const slide = variant === "full-screen" ? (width ?? 0) || "100%" : itemWidth
+    const slide = variant === "full-screen" ? width || "100%" : itemWidth
     return (
       <div
         role="region"
@@ -150,7 +170,7 @@ function ExpressiveCarousel({
           role="group"
           aria-label="Carousel items"
           tabIndex={0}
-          className="flex snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain scroll-smooth focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-secondary [&::-webkit-scrollbar]:hidden"
+          className="flex snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-secondary motion-safe:scroll-smooth [&::-webkit-scrollbar]:hidden"
           style={{ gap, height }}
         >
           {items.map((child, i) => (
@@ -183,30 +203,12 @@ function ExpressiveCarousel({
         role="group"
         aria-label="Carousel items"
         tabIndex={0}
-        onScroll={(e) => layout(e.currentTarget.scrollLeft)}
-        onKeyDown={(e) => {
-          const el = e.currentTarget
-          if (e.key === "ArrowRight")
-            el.scrollBy({
-              left: step,
-              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                ? "auto"
-                : "smooth",
-            })
-          else if (e.key === "ArrowLeft")
-            el.scrollBy({
-              left: -step,
-              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                ? "auto"
-                : "smooth",
-            })
-          else return
-          e.preventDefault()
-        }}
+        onScroll={reduced ? undefined : (e) => layout(e.currentTarget)}
+        onKeyDown={onKeyDown}
         className="grid snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-secondary [&::-webkit-scrollbar]:hidden"
         style={{ height }}
       >
-        {/* scroll range and snap points: one per step */}
+        {/* Keep the same snap targets so a motion change stays on the current item. */}
         <div
           aria-hidden
           className="relative [grid-area:1/1]"
@@ -216,14 +218,17 @@ function ExpressiveCarousel({
             <span
               key={i}
               className="absolute top-0 size-px snap-start"
-              style={{ left: i * step }}
+              style={{ insetInlineStart: i * step }}
             />
           ))}
         </div>
-        {/* the items stay put while the scroller moves under them */}
+        {/* Keep slides mounted so changing motion preferences preserves focus and drafts. */}
         <div
-          className="sticky left-0 overflow-clip [grid-area:1/1]"
-          style={{ width, height }}
+          className={cn(
+            "[grid-area:1/1]",
+            reduced ? "flex w-max" : "sticky inset-s-0 overflow-clip"
+          )}
+          style={reduced ? { gap, height } : { width, height }}
         >
           {items.map((child, i) => (
             <div
@@ -232,12 +237,27 @@ function ExpressiveCarousel({
                 nodes.current[i] = n
               }}
               data-slot="carousel-item"
-              className="absolute top-0 left-0 overflow-hidden rounded-2xl"
-              style={{ height }}
+              data-size={reduced ? "large" : undefined}
+              className={cn(
+                "overflow-hidden rounded-2xl",
+                reduced ? "shrink-0" : "absolute inset-s-0 top-0"
+              )}
+              style={
+                reduced
+                  ? {
+                      transform: "none",
+                      visibility: "visible",
+                      width: geo?.large ?? itemWidth,
+                    }
+                  : { height }
+              }
             >
               <div
-                className="absolute top-0 left-1/2 h-full -translate-x-1/2"
-                style={{ width: geo ? geo.large : itemWidth }}
+                className={cn(
+                  "h-full",
+                  !reduced && "absolute top-0 left-1/2 -translate-x-1/2"
+                )}
+                style={{ width: geo?.large ?? itemWidth }}
               >
                 {child}
               </div>

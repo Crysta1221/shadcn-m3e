@@ -1,9 +1,12 @@
+// The registry ships the provider and its context hooks together.
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 
 import {
   BASELINE_SEED,
-  CONTRAST_LEVELS,
+  isContrastLevel,
+  isHexColor,
+  isOneOf,
   SCHEME_VARIANTS,
   SPEC_VERSIONS,
   themeCss,
@@ -51,29 +54,49 @@ type M3ThemeContextValue = {
   css: string
 }
 
-const M3ThemeContext = React.createContext<M3ThemeContextValue | undefined>(
-  undefined
-)
+const M3ThemeContext = React.createContext<
+  | {
+      api: M3ThemeContextValue
+      beginColorSelection: () => AbortSignal
+    }
+  | undefined
+>(undefined)
 
 const STYLE_ID = "m3-theme"
-const HEX = /^#[0-9a-f]{6}$/i
 
-function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
-  if (!persist) return fallback
+function load(key: string | null, fallback: M3Theme): M3Theme | null {
+  if (key === null) return null
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return fallback
+    if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== "object" || parsed === null) return fallback
-    const t: M3Theme = { ...fallback, ...parsed }
-    if (!SCHEME_VARIANTS.includes(t.variant)) t.variant = fallback.variant
-    if (!SPEC_VERSIONS.includes(t.spec)) t.spec = fallback.spec
-    if (!(t.contrast in CONTRAST_LEVELS)) t.contrast = fallback.contrast
-    if (typeof t.source?.primary !== "string" || !HEX.test(t.source.primary))
-      t.source = fallback.source
-    return t
+    if (typeof parsed !== "object" || parsed === null) return null
+    const t = { ...fallback, ...parsed }
+    let source = fallback.source
+    if (isHexColor(t.source?.primary)) {
+      source = { primary: t.source.primary }
+      for (const name of ["secondary", "tertiary", "neutral"] as const) {
+        const swatch = t.source[name]
+        if (isHexColor(swatch)) source[name] = swatch
+      }
+    }
+    return {
+      source,
+      variant: isOneOf(SCHEME_VARIANTS, t.variant)
+        ? t.variant
+        : fallback.variant,
+      spec: isOneOf(SPEC_VERSIONS, t.spec) ? t.spec : fallback.spec,
+      contrast: isContrastLevel(t.contrast) ? t.contrast : fallback.contrast,
+      motion: isOneOf(["expressive", "standard"], t.motion)
+        ? t.motion
+        : fallback.motion,
+      shapeScale:
+        Number.isFinite(t.shapeScale) && t.shapeScale >= 0
+          ? t.shapeScale
+          : fallback.shapeScale,
+    }
   } catch {
-    return fallback
+    return null
   }
 }
 
@@ -101,15 +124,36 @@ export function M3ThemeProvider({
   storageKey = "m3-theme",
   persist = true,
 }: M3ThemeProviderProps) {
-  // the caller's object may be a new one every render: only its content counts
   const defaults = React.useMemo<M3Theme>(
     () => ({ ...DEFAULT_M3_THEME, ...defaultTheme }),
+    // Inline defaults may change identity on every render with identical values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(defaultTheme)]
   )
-  const [theme, setThemeState] = React.useState<M3Theme>(() =>
-    load(storageKey, defaults, persist)
-  )
+  // Keep the last edit bound to its original storage key even when React
+  // batches it with a change of account. A new visit loads a fresh snapshot.
+  const key = persist ? storageKey : null
+  const [scope, setScope] = React.useState(() => ({ key }))
+  if (scope.key !== key) setScope({ key })
+  // A reset can run in a child layout effect before an older edit is written.
+  const resets = React.useRef(new WeakMap<typeof scope, number>())
+  const [choice, setChoice] = React.useState<{
+    scope: typeof scope
+    saved: M3Theme | null
+    revision?: number
+  } | null>(null)
+  const saved = choice?.scope === scope ? choice.saved : null
+  const theme = saved ?? defaults
+
+  // Hydrate the server defaults, then load before paint. A child layout
+  // effect may already have queued an edit or reset for this visit.
+  React.useLayoutEffect(() => {
+    if (choice?.scope === scope) return
+    const initial = load(scope.key, defaults)
+    setChoice((prev) =>
+      prev?.scope === scope ? prev : { scope, saved: initial }
+    )
+  }, [choice, scope, defaults])
 
   const css = React.useMemo(
     () =>
@@ -122,74 +166,139 @@ export function M3ThemeProvider({
     [theme.source, theme.variant, theme.contrast, theme.spec]
   )
 
+  // A document has one root theme. M3ThemeScope handles subtree colors.
   React.useLayoutEffect(() => {
-    let style = document.getElementById(STYLE_ID)
-    if (!style) {
-      style = document.createElement("style")
+    const existing = document.getElementById(STYLE_ID)
+    const style = existing ?? document.createElement("style")
+    const previous = style.textContent
+    if (!existing) {
       style.id = STYLE_ID
       document.head.appendChild(style)
     }
     style.textContent = css
+    return () => {
+      if (style.textContent !== css) return
+      if (existing) style.textContent = previous
+      else style.remove()
+    }
   }, [css])
 
   React.useLayoutEffect(() => {
     const root = document.documentElement
+    const oldMotion = root.dataset.motion
+    const shapeKey = "--md-sys-shape-scale"
+    const scale = String(theme.shapeScale)
+    const previous = root.style.getPropertyValue(shapeKey)
+    const priority = root.style.getPropertyPriority(shapeKey)
     root.dataset.motion = theme.motion
-    root.style.setProperty("--md-sys-shape-scale", String(theme.shapeScale))
+    root.style.setProperty(shapeKey, scale)
+    return () => {
+      if (root.dataset.motion === theme.motion) {
+        if (oldMotion === undefined) delete root.dataset.motion
+        else root.dataset.motion = oldMotion
+      }
+      if (root.style.getPropertyValue(shapeKey) === scale) {
+        root.style.setProperty(shapeKey, previous, priority)
+      }
+    }
   }, [theme.motion, theme.shapeScale])
 
-  const save = React.useCallback(
-    (next: M3Theme) => {
-      if (!persist) return
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next))
-      } catch {
-        // storage may be full or blocked: the theme still applies
-      }
+  React.useEffect(() => {
+    if (
+      !choice?.saved ||
+      choice.scope.key === null ||
+      choice.revision !== (resets.current.get(choice.scope) ?? 0)
+    )
+      return
+    try {
+      localStorage.setItem(choice.scope.key, JSON.stringify(choice.saved))
+    } catch {
+      // Storage may be full or blocked. The theme still applies.
+    }
+  }, [choice])
+
+  const active = React.useRef<typeof scope | null>(null)
+  const selection = React.useRef<AbortController | null>(null)
+  // Publish the committed scope before child layout effects can start a selection.
+  React.useInsertionEffect(() => {
+    active.current = scope
+    return () => {
+      active.current = null
+    }
+  }, [scope])
+  // Abort listeners can update React state, which insertion effects forbid.
+  React.useLayoutEffect(() => {
+    return () => {
+      selection.current?.abort()
+      selection.current = null
+    }
+  }, [scope])
+  const beginColorSelection = React.useCallback(() => {
+    if (active.current !== scope) return AbortSignal.abort()
+    selection.current?.abort()
+    selection.current = new AbortController()
+    return selection.current.signal
+  }, [scope])
+
+  const edit = React.useCallback(
+    (change: (prev: M3Theme) => M3Theme, replaceColor = true) => {
+      if (active.current !== scope) return
+      if (replaceColor) selection.current?.abort()
+      const revision = resets.current.get(scope) ?? 0
+      setChoice((prev) => {
+        const current =
+          prev?.scope === scope ? prev.saved : load(scope.key, defaults)
+        return { scope, saved: change(current ?? defaults), revision }
+      })
     },
-    [storageKey, persist]
+    [scope, defaults]
   )
 
   const updateTheme = React.useCallback(
-    (patch: Partial<M3Theme>) =>
-      setThemeState((prev) => {
-        const next = { ...prev, ...patch }
-        save(next)
-        return next
-      }),
-    [save]
+    (patch: Partial<M3Theme>) => {
+      edit(
+        (prev) => ({ ...prev, ...patch }),
+        Boolean(patch.source || patch.variant)
+      )
+    },
+    [edit]
   )
 
   const setSeedColor = React.useCallback(
     (hex: string, patch?: Partial<M3Theme>) => {
-      if (!HEX.test(hex)) return
-      setThemeState((prev) => {
+      if (!isHexColor(hex)) return
+      edit((prev) => {
         const variant =
           prev.variant === "baseline" || prev.variant === "image"
             ? "tonalSpot"
             : prev.variant
-        const next = { ...prev, source: { primary: hex }, variant, ...patch }
-        save(next)
-        return next
+        return { ...prev, source: { primary: hex }, variant, ...patch }
       })
     },
-    [save]
+    [edit]
   )
 
   const resetTheme = React.useCallback(() => {
-    if (persist) {
+    if (active.current !== scope) return
+    selection.current?.abort()
+    resets.current.set(scope, (resets.current.get(scope) ?? 0) + 1)
+    // The same action can unmount the provider before its effects run.
+    if (scope.key !== null) {
       try {
-        localStorage.removeItem(storageKey)
+        localStorage.removeItem(scope.key)
       } catch {
-        // see save
+        // Blocked storage must not prevent the in-memory reset.
       }
     }
-    setThemeState(defaults)
-  }, [storageKey, persist, defaults])
+    setChoice({ scope, saved: null })
+  }, [scope])
 
   const value = React.useMemo(
-    () => ({ theme, updateTheme, setSeedColor, resetTheme, css }),
-    [theme, updateTheme, setSeedColor, resetTheme, css]
+    () => ({
+      beginColorSelection,
+      api: { theme, updateTheme, setSeedColor, resetTheme, css },
+    }),
+    [beginColorSelection, theme, updateTheme, setSeedColor, resetTheme, css]
   )
 
   return (
@@ -197,8 +306,13 @@ export function M3ThemeProvider({
   )
 }
 
-export function useM3Theme() {
+/** @internal Shared with the optional image picker. */
+export function useThemeContext() {
   const ctx = React.useContext(M3ThemeContext)
   if (!ctx) throw new Error("useM3Theme must be used within an M3ThemeProvider")
   return ctx
+}
+
+export function useM3Theme() {
+  return useThemeContext().api
 }

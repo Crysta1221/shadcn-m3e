@@ -6,7 +6,12 @@ import {
   MoreHorizIcon,
 } from "@/components/m3e/symbols"
 
-import { Button } from "@/components/m3e/button"
+import {
+  Button,
+  buttonVariants,
+  type ButtonProps,
+} from "@/components/m3e/button"
+import { Ripple } from "@/components/m3e/ripple"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -39,30 +44,72 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 
 type PaginationLinkProps = {
   isActive?: boolean
-} & Pick<React.ComponentProps<typeof Button>, "size"> &
+} & Pick<ButtonProps, "size"> &
   React.ComponentProps<"a">
 
 function PaginationLink({
   className,
+  children,
   isActive,
   size = "icon",
+  href,
+  onClick,
+  onKeyDown,
   ...props
 }: PaginationLinkProps) {
+  const variant = isActive ? "outline" : "ghost"
+  const disabled =
+    props["aria-disabled"] === true || props["aria-disabled"] === "true"
+
+  // Keep the anchor ref and event types, but let Base UI handle keyboard
+  // activation for in-place page changes that have no URL.
+  if (href == null && onClick) {
+    return (
+      <Button
+        nativeButton={false}
+        disabled={disabled}
+        variant={variant}
+        size={size}
+        className={className}
+        data-slot="pagination-link"
+        data-active={isActive}
+        aria-current={isActive ? "page" : undefined}
+        render={
+          <a
+            role="button"
+            tabIndex={disabled ? -1 : 0}
+            onClick={disabled ? undefined : onClick}
+            onKeyDown={onKeyDown}
+            {...props}
+          />
+        }
+      >
+        {children}
+      </Button>
+    )
+  }
+
   return (
-    <Button
-      variant={isActive ? "outline" : "ghost"}
-      size={size}
-      className={cn(className)}
-      nativeButton={false}
-      render={
-        <a
-          aria-current={isActive ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
-      }
-    />
+    <a
+      href={disabled ? undefined : href}
+      role={disabled ? "link" : undefined}
+      onClick={disabled ? (event) => event.preventDefault() : onClick}
+      onKeyDown={(event) => {
+        if (disabled && event.key === "Enter") event.preventDefault()
+        else onKeyDown?.(event)
+      }}
+      aria-current={isActive ? "page" : undefined}
+      data-slot="pagination-link"
+      data-active={isActive}
+      data-variant={variant}
+      data-size={size}
+      data-shape="round"
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    >
+      <Ripple />
+      {children}
+    </a>
   )
 }
 

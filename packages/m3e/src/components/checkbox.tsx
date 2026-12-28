@@ -11,11 +11,11 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer group/checkbox state-layer-circle relative flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[2px] border-2 border-on-surface-variant text-on-primary transition-shape outline-none state-layer-on-surface",
-        "after:absolute after:-inset-[15px] focus-visible:outline-3 focus-visible:outline-offset-11 focus-visible:outline-secondary",
+        "peer group/checkbox state-layer-circle relative flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[2px] border-2 border-on-surface-variant text-on-primary transition-colors motion-effects-fast outline-none state-layer-on-surface data-indeterminate:motion-effects-default data-checked:motion-effects-default not-aria-invalid:data-unchecked:hover:border-on-surface not-aria-invalid:data-unchecked:focus-visible:border-on-surface not-aria-invalid:data-unchecked:data-press:border-on-surface",
+        "m3-touch-target focus-visible:outline-3 focus-visible:outline-offset-11 focus-visible:outline-secondary",
         "data-indeterminate:border-primary data-indeterminate:bg-primary data-checked:border-primary data-checked:bg-primary data-checked:state-layer-primary",
-        "aria-invalid:border-error aria-invalid:state-layer-error aria-invalid:data-checked:border-error aria-invalid:data-checked:bg-error",
-        "data-disabled:cursor-not-allowed data-disabled:border-on-surface/38 data-disabled:data-checked:border-transparent data-disabled:data-checked:bg-on-surface/38",
+        "aria-invalid:border-error aria-invalid:state-layer-error aria-invalid:data-indeterminate:border-error aria-invalid:data-indeterminate:bg-error aria-invalid:data-indeterminate:text-on-error aria-invalid:data-checked:bg-error aria-invalid:data-checked:text-on-error",
+        "m3-disabled:cursor-not-allowed m3-disabled:border-on-surface/38 m3-disabled:text-surface m3-disabled:data-indeterminate:border-transparent m3-disabled:data-indeterminate:bg-on-surface/38 m3-disabled:data-[checked]:border-transparent m3-disabled:data-[checked]:bg-on-surface/38",
         className
       )}
       {...props}
@@ -34,7 +34,7 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
           <path
             d="M3.5 9.2 7.2 12.8 14.6 5.4"
             pathLength={1}
-            className="transition-[stroke-dashoffset] duration-(--md-sys-motion-spring-default-effects-duration) ease-emphasized-decelerate [stroke-dasharray:1] [stroke-dashoffset:1] group-data-indeterminate/checkbox:hidden group-data-checked/checkbox:[stroke-dashoffset:0]"
+            className="motion-checkmark group-data-indeterminate/checkbox:hidden"
           />
           <path
             d="M4 9h10"

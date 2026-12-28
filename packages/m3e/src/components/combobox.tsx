@@ -17,7 +17,40 @@ import {
 } from "@/components/m3e/input-group"
 import { usePortalContainer } from "@/components/m3e/portal-container"
 
-const Combobox = ComboboxPrimitive.Root
+// Focus stays on the input. Base UI reports the first arrow key as a
+// list-navigation open, then highlights the mounted option with reason "none".
+// Keep only the input modality here. Base UI owns data-highlighted.
+const KeyboardHighlight = React.createContext(false)
+
+function Combobox<
+  Value,
+  Multiple extends boolean | undefined = false,
+  Item = Value,
+>({
+  onOpenChange,
+  onItemHighlighted,
+  ...props
+}: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
+  const [keyboard, setKeyboard] = React.useState(false)
+  return (
+    <KeyboardHighlight value={keyboard}>
+      <ComboboxPrimitive.Root<Value, Multiple, Item>
+        onOpenChange={(open, details) => {
+          onOpenChange?.(open, details)
+          if (!details.isCanceled) {
+            setKeyboard(open && details.reason === "list-navigation")
+          }
+        }}
+        onItemHighlighted={(value, details) => {
+          if (details.reason !== "none")
+            setKeyboard(details.reason === "keyboard")
+          onItemHighlighted?.(value, details)
+        }}
+        {...props}
+      />
+    </KeyboardHighlight>
+  )
+}
 
 function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />
@@ -58,7 +91,7 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
 function ComboboxInput({
   className,
   children,
-  disabled = false,
+  disabled,
   showTrigger = true,
   showClear = false,
   ...props
@@ -69,7 +102,8 @@ function ComboboxInput({
   return (
     <InputGroup className={cn("w-auto", className)}>
       <ComboboxPrimitive.Input
-        render={<InputGroupInput disabled={disabled} />}
+        disabled={disabled}
+        render={<InputGroupInput />}
         {...props}
       />
       <InputGroupAddon align="inline-end">
@@ -119,7 +153,7 @@ function ComboboxContent({
           data-slot="combobox-content"
           data-chips={!!anchor}
           className={cn(
-            "group/combobox-content relative max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-[calc(var(--anchor-width)+--spacing(7))] motion-menu overflow-hidden rounded-lg bg-surface-container-low text-on-surface shadow-elevation-2 data-[chips=true]:min-w-(--anchor-width) *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-12 *:data-[slot=input-group]:rounded-md *:data-[slot=input-group]:border-none *:data-[slot=input-group]:bg-surface-container-highest *:data-[slot=input-group]:shadow-none",
+            "group/combobox-content relative max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-[calc(var(--anchor-width)+--spacing(7))] m3-menu-surface overflow-hidden data-[chips=true]:min-w-(--anchor-width) *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-12 *:data-[slot=input-group]:rounded-md *:data-[slot=input-group]:border-none *:data-[slot=input-group]:bg-surface-container-highest *:data-[slot=input-group]:shadow-none",
             className
           )}
           {...props}
@@ -147,11 +181,14 @@ function ComboboxItem({
   children,
   ...props
 }: ComboboxPrimitive.Item.Props) {
+  const keyboard = React.useContext(KeyboardHighlight)
   return (
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        "relative flex min-h-11 w-full cursor-default items-center gap-3 rounded-xs py-2 pr-10 pl-4 text-body-large outline-hidden transition-shape select-none first:rounded-t-md last:rounded-b-md data-highlighted:bg-on-surface/10 data-[selected]:rounded-md data-[selected]:bg-tertiary-container data-[selected]:text-on-tertiary-container data-[selected]:data-highlighted:bg-[color-mix(in_srgb,var(--md-sys-color-on-tertiary-container)_10%,var(--md-sys-color-tertiary-container))] data-checked:rounded-md data-checked:bg-tertiary-container data-checked:text-on-tertiary-container data-disabled:pointer-events-none data-disabled:opacity-38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+        "m3-menu-item w-full pr-10 [&_svg:not([class*='size-'])]:size-5",
+        keyboard &&
+          "data-highlighted:outline-3 data-highlighted:-outline-offset-3 data-highlighted:outline-secondary",
         className
       )}
       {...props}
@@ -236,7 +273,7 @@ function ComboboxChips({
     <ComboboxPrimitive.Chips
       data-slot="combobox-chips"
       className={cn(
-        "flex min-h-14 flex-wrap items-center gap-2 rounded-xs border border-outline bg-transparent px-3 py-2 text-body-large text-on-surface transition-shape outline-none focus-within:border-primary focus-within:shadow-[inset_0_0_0_1px_var(--md-sys-color-primary)] hover:border-on-surface has-aria-invalid:border-error has-data-[slot=combobox-chip]:px-2",
+        "flex min-h-14 flex-wrap items-center gap-x-2 gap-y-4 rounded-xs border border-outline bg-transparent px-3 py-2 text-body-large text-on-surface transition-shape outline-none focus-within:border-primary focus-within:shadow-[inset_0_0_0_1px_var(--md-sys-color-primary)] hover:border-on-surface has-aria-invalid:border-error has-data-[slot=combobox-chip]:px-2",
         className
       )}
       {...props}

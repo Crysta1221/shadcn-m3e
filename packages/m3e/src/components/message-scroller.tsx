@@ -1,7 +1,8 @@
 import * as React from "react"
 import {
   MessageScroller as MessageScrollerPrimitive,
-  useMessageScroller,
+  useMessageScroller as usePrimitiveScroller,
+  type MessageScrollerScrollOptions,
   useMessageScrollerScrollable,
   useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller"
@@ -9,6 +10,28 @@ import { cn } from "@/lib/m3e/cn"
 import { ArrowDownwardIcon } from "@/components/m3e/symbols"
 
 import { Button } from "@/components/m3e/button"
+
+const reducedMotion = "(prefers-reduced-motion: reduce)"
+
+function scrollOptions(options?: MessageScrollerScrollOptions) {
+  return matchMedia(reducedMotion).matches
+    ? { ...options, behavior: "instant" as const }
+    : options
+}
+
+function useMessageScroller(): ReturnType<typeof usePrimitiveScroller> {
+  const scroller = usePrimitiveScroller()
+  return React.useMemo(
+    () => ({
+      scrollToStart: (options) =>
+        scroller.scrollToStart(scrollOptions(options)),
+      scrollToEnd: (options) => scroller.scrollToEnd(scrollOptions(options)),
+      scrollToMessage: (id, options) =>
+        scroller.scrollToMessage(id, scrollOptions(options)),
+    }),
+    [scroller]
+  )
+}
 
 function MessageScrollerProvider(
   props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>
@@ -81,6 +104,7 @@ function MessageScrollerItem({
 
 function MessageScrollerButton({
   direction = "end",
+  behavior = "smooth",
   className,
   children,
   render,
@@ -89,15 +113,25 @@ function MessageScrollerButton({
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  const [reduced, setReduced] = React.useState(false)
+  React.useEffect(() => {
+    const motion = matchMedia(reducedMotion)
+    const update = () => setReduced(motion.matches)
+    update()
+    motion.addEventListener("change", update)
+    return () => motion.removeEventListener("change", update)
+  }, [])
+
   return (
     <MessageScrollerPrimitive.Button
+      behavior={reduced ? "instant" : behavior}
       data-slot="message-scroller-button"
       data-direction={direction}
       data-variant={variant}
       data-size={size}
       direction={direction}
       className={cn(
-        "absolute inset-s-1/2 -translate-x-1/2 border-outline-variant bg-surface text-on-surface transition-[translate,scale,opacity] duration-200 hover:bg-surface-container-highest hover:text-on-surface data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=false]:duration-400 data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-4 data-[direction=start]:data-[active=false]:-translate-y-full rtl:translate-x-1/2 data-[direction=start]:[&_svg]:rotate-180",
+        "absolute inset-s-1/2 -translate-x-1/2 border-outline-variant bg-surface text-on-surface motion-scale-fade hover:bg-surface-container-highest hover:text-on-surface data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full data-[direction=start]:top-4 data-[direction=start]:data-[active=false]:-translate-y-full rtl:translate-x-1/2 data-[direction=start]:[&_svg]:rotate-180",
         className
       )}
       render={render ?? <Button variant={variant} size={size} />}

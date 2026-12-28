@@ -59,6 +59,18 @@ Works with any AI coding tool that takes a prompt, such as Claude Code, Codex, G
 
 <p align="center"><img src="docs/mobile.png" width="240" alt="Phone version" /><br /><sub>Phone: one screen, buttons only, edited in a bottom sheet.</sub></p>
 
+## Press feedback and notifications
+
+In **Actions**, place a **Ripple** to try press feedback on a native button.
+In Preview, hold the button to see the effect. **Disable ripple** hides the
+animation while keeping press tracking active.
+
+In **Communication**, add a **Toast** and set its title, description and type.
+The editor keeps the notification visible. In Preview, press the trigger to
+show a dismissible notification. Each preview has its own stack. Exported
+screens share one Toast host across their triggers. Snackbar uses its own
+manager, so both can appear in the same design.
+
 ## Keyboard
 
 Screens can run longer than their device: set the content length in the screen

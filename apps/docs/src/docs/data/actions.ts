@@ -14,6 +14,7 @@ export const actions: DocEntry[] = [
     notes: [
       "Use it exactly like the shadcn/ui Button. The shadcn variant names (default, secondary, outline, ghost, destructive, link) map onto the M3 styles.",
       "Filled is the highest emphasis, then tonal, elevated, outlined and text.",
+      "On a quick tap, the corners reach at least 75% of their pressed shape before returning. This also works with disableRipple.",
       "Icon-only buttons use the icon-* sizes. They also come in narrow and wide widths.",
       "To make a link that looks like a button pass a link to render and set nativeButton={false}.",
     ],
@@ -68,6 +69,7 @@ export const actions: DocEntry[] = [
     spec: "https://m3.material.io/components/buttons/overview",
     imports: [{ from: "toggle", names: ["Toggle"] }],
     notes: [
+      "Selection changes on activation. On a quick tap, the corners travel at least 75% toward the pressed shape before settling into the new selection.",
       'The standard variant has no container until selected; icons of selected toggles are filled when you use `<Icon fill="auto" />`.',
     ],
     props: [
@@ -109,8 +111,8 @@ export const actions: DocEntry[] = [
       { from: "toggle-group", names: ["ToggleGroup", "ToggleGroupItem"] },
     ],
     notes: [
-      "spacing > 0 (default 3 = 12dp) is a standard group: pressing a button widens it by 15% and its neighbours make room.",
-      "spacing={0} is a connected group: 2dp gaps, small inner corners, and the selected item turns fully round.",
+      "In a standard horizontal group, a pressed toggle grows by up to 15% as its neighbours make room. A quick tap lets both width and corners reach at least 75% of their travel.",
+      "spacing={0} is a connected group: 2dp gaps, size-specific corners, and the selected item turns fully round.",
     ],
     props: [
       {
@@ -118,7 +120,7 @@ export const actions: DocEntry[] = [
           {
             name: "spacing",
             type: "number",
-            default: "3",
+            default: "By size",
             description: "Gap in Tailwind spacing units; 0 connects the group.",
           },
           {
@@ -128,7 +130,7 @@ export const actions: DocEntry[] = [
             description: "Layout direction.",
           },
           {
-            name: "variant / size",
+            name: "variant / size / shape",
             type: "same as Toggle",
             description: "Applied to every item.",
           },
@@ -151,6 +153,9 @@ export const actions: DocEntry[] = [
         names: ["ButtonGroup", "ButtonGroupSeparator", "ButtonGroupText"],
       },
     ],
+    notes: [
+      "In a standard horizontal group, a pressed button grows by up to 15% as its neighbours make room. A quick tap lets both width and corners reach at least 75% of their travel.",
+    ],
     props: [
       {
         rows: [
@@ -159,7 +164,7 @@ export const actions: DocEntry[] = [
             type: '"connected" | "standard"',
             default: '"connected"',
             description:
-              "Connected: 2dp gaps and fused corners. Standard: 12dp gaps and the pressed button expands.",
+              "Connected groups use 2dp gaps and follow the first button’s shape. Standard groups use size-specific gaps and expand the pressed button.",
           },
           {
             name: "orientation",
@@ -302,6 +307,11 @@ export const actions: DocEntry[] = [
       "Filter chips round out when selected. Input chips can represent people or removable values.",
     spec: "https://m3.material.io/components/chips/overview",
     imports: [{ from: "chip", names: ["Chip", "FilterChip", "InputChip"] }],
+    notes: [
+      "Give InputChip both onClick and onRemove for two separate buttons. Tab moves from the main action to the remove button. Removing the chip never triggers the main action.",
+      "Chips follow the surrounding text direction. In RTL, the leading icon moves to the right and the remove action and its touch target move to the left.",
+      "Use removeLabel to name the value being removed. Delete and Backspace work while the remove button has focus.",
+    ],
     props: [
       {
         rows: [
@@ -323,16 +333,67 @@ export const actions: DocEntry[] = [
             description:
               "Height: 32dp, 40dp or 56dp; padding and icon size follow it.",
           },
+        ],
+      },
+      {
+        title: "InputChip",
+        rows: [
           {
             name: "person / selected",
             type: "boolean",
             description:
-              "InputChip only. People chips stay round. Selected chips use the secondary container.",
+              "People chips stay round. Selected chips use the secondary container.",
+          },
+          {
+            name: "onClick",
+            type: "MouseEventHandler<HTMLSpanElement>",
+            description:
+              "Turns the chip label into a button. Use aria-label to name its action.",
           },
           {
             name: "onRemove",
             type: "() => void",
-            description: "InputChip only: shows a remove button.",
+            description:
+              "Shows a remove button. Update your state in this callback to remove the chip.",
+          },
+          {
+            name: "removeLabel",
+            type: "string",
+            default: '"Remove"',
+            description: "Accessible name of the remove button.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "ripple",
+    name: "Ripple",
+    category: "Actions",
+    icon: "touch_app",
+    origin: "m3e",
+    description: "Press feedback for custom interactive surfaces.",
+    imports: [{ from: "ripple", names: ["Ripple"] }],
+    notes: [
+      "Place Ripple directly inside a button or link. Apply state-layer and focus-ring to the control. The ripple follows its corners and uses currentColor unless you set --ripple-color.",
+      "Style the control with data-press while the pointer or activation key is down. Release clears it immediately. The ripple starts fading once it has been visible for at least 225ms and the press has ended, even with reduced motion.",
+      "When controls with Ripple are nested, the innermost control owns the feedback even if its animation is disabled. Click handlers still receive bubbling events.",
+    ],
+    props: [
+      {
+        title: "Ripple",
+        rows: [
+          {
+            name: "disabled",
+            type: "boolean",
+            default: "false",
+            description:
+              "Hides the ripple animation. The control still tracks presses and accepts input.",
+          },
+          {
+            name: "className",
+            type: "string",
+            description: "Classes applied to the span that clips the ripple.",
           },
         ],
       },

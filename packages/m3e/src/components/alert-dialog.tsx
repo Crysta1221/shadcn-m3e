@@ -3,6 +3,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { cn } from "@/lib/m3e/cn"
 
 import { Button } from "@/components/m3e/button"
+import { dialogInitialFocus } from "@/components/m3e/dialog-initial-focus"
 import { usePortalContainer } from "@/components/m3e/portal-container"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
@@ -49,14 +50,16 @@ function AlertDialogContent({
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm"
 }) {
+  const portal = React.useRef<HTMLDivElement>(null)
   return (
-    <AlertDialogPortal>
+    <AlertDialogPortal ref={portal}>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Popup
+        initialFocus={(type) => dialogInitialFocus(portal.current, type)}
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full min-w-[280px] -translate-x-1/2 -translate-y-1/2 motion-dialog gap-4 rounded-2xl bg-surface-container-high p-6 text-on-surface-variant shadow-elevation-3 outline-none data-[size=default]:max-w-[min(calc(100%-3rem),560px,28rem)] data-[size=sm]:max-w-xs",
+          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid m3-dialog-bounds w-full min-w-[280px] -translate-x-1/2 -translate-y-1/2 motion-dialog gap-4 overflow-y-auto rounded-2xl bg-surface-container-high p-6 text-on-surface-variant shadow-elevation-3 outline-none data-[size=default]:max-w-[min(calc(100%-3rem),560px,28rem)] data-[size=sm]:max-w-xs",
           className
         )}
         {...props}

@@ -34,6 +34,8 @@ export type ResolvedImage = {
   src: string | HTMLImageElement
   /** a URL for an <img>; stays valid until `release()` */
   previewUrl: string
+  /** True only for object URLs allocated by this resolver. */
+  owned?: boolean
   /** frees the object URL made for a Blob or a canvas (no-op otherwise) */
   release: () => void
 }
@@ -75,7 +77,12 @@ export async function resolveImage(image: ThemeImage): Promise<ResolvedImage> {
           image instanceof HTMLCanvasElement ? image : canvasOf(image)
         )
   const url = URL.createObjectURL(blob)
-  return { src: url, previewUrl: url, release: () => URL.revokeObjectURL(url) }
+  return {
+    src: url,
+    previewUrl: url,
+    owned: true,
+    release: () => URL.revokeObjectURL(url),
+  }
 }
 
 /** the six swatches node-vibrant finds in an image (missing ones are left out) */

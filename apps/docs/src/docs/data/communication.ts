@@ -320,4 +320,72 @@ export const communication: DocEntry[] = [
       },
     ],
   },
+  {
+    slug: "toast",
+    name: "Toast",
+    category: "Communication",
+    icon: "notifications",
+    origin: "shadcn",
+    description: "A temporary notification managed by Base UI.",
+    imports: [{ from: "toast", names: ["Toaster", "toast"] }],
+    notes: [
+      "Mount <Toaster /> once near the app root. Import both Toaster and toast from the toast module. The Snackbar component has its own manager in the sonner module.",
+      "Call toast.add({ title }) to show a notification. Keep the returned ID for toast.update(id, changes) or toast.close(id).",
+      "Press F6 to focus the stack, then Tab to reach a toast. Escape dismisses the focused toast. Hovering over the stack or focusing it pauses automatic dismissal.",
+    ],
+    props: [
+      {
+        title: "Toaster",
+        rows: [
+          {
+            name: "timeout",
+            type: "number",
+            default: "5000",
+            description:
+              "Milliseconds before automatic dismissal. Set to 0 to keep toasts open until dismissed.",
+          },
+          {
+            name: "limit",
+            type: "number",
+            default: "3",
+            description: "Maximum number of visible toasts in the stack.",
+          },
+          {
+            name: "toastManager",
+            type: "ToastManager",
+            default: "toast",
+            description:
+              "Pass a manager from createToastManager() for a separate stack. Call add on that manager.",
+          },
+        ],
+      },
+      {
+        title: "toast.add(options)",
+        rows: [
+          {
+            name: "title / description",
+            type: "ReactNode",
+            description: "The message and optional supporting text.",
+          },
+          {
+            name: "type",
+            type: "string",
+            description:
+              "Use success, info, warning, error or loading to show the corresponding icon.",
+          },
+          {
+            name: "timeout",
+            type: "number",
+            description: "Overrides the Toaster timeout for this notification.",
+          },
+          {
+            name: "priority",
+            type: '"low" | "high"',
+            default: '"low"',
+            description: "Use high for an urgent screen reader announcement.",
+          },
+        ],
+      },
+    ],
+  },
 ]

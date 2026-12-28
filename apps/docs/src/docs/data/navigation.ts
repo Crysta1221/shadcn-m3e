@@ -180,6 +180,10 @@ export const navigation: DocEntry[] = [
       "Floating and docked toolbars for actions related to the current content. Icon buttons and toggles inside pick up the toolbar's colors.",
     spec: "https://m3.material.io/components/toolbars/overview",
     imports: [{ from: "toolbar", names: ["FloatingToolbar", "DockedToolbar"] }],
+    notes: [
+      "Tab enters the toolbar at one action. Use the arrow keys along its orientation to move between actions, or Home and End to jump to the first and last.",
+      "Hidden, inert and disabled actions are skipped, including actions inside an aria-hidden group. Use hidden to hide an action visually as well.",
+    ],
     props: [
       {
         title: "FloatingToolbar",
@@ -257,7 +261,8 @@ export const navigation: DocEntry[] = [
     category: "Navigation",
     icon: "more_horiz",
     origin: "shadcn",
-    description: "Page navigation with previous and next links.",
+    description:
+      "Navigate to a page by URL or change the current page in place.",
     imports: [
       {
         from: "pagination",
@@ -269,6 +274,30 @@ export const navigation: DocEntry[] = [
           "PaginationPrevious",
           "PaginationNext",
           "PaginationEllipsis",
+        ],
+      },
+    ],
+    notes: [
+      "Pass href for a native link. For client-side pagination, omit href and pass onClick. The action behaves like a button and supports Enter and Space.",
+      "Both forms use the same corner motion as Button on a quick press. Space activates only the button form.",
+      "Set isActive on the current page and aria-disabled on unavailable actions. The same options work on PaginationPrevious and PaginationNext.",
+    ],
+    props: [
+      {
+        title: "PaginationLink",
+        rows: [
+          {
+            name: "isActive",
+            type: "boolean",
+            description:
+              'Highlights the current page and sets aria-current="page".',
+          },
+          {
+            name: "aria-disabled",
+            type: "boolean",
+            description:
+              "Prevents navigation and suppresses the click handler.",
+          },
         ],
       },
     ],
@@ -322,6 +351,7 @@ export const navigation: DocEntry[] = [
     ],
     showcase: "sidebar-layout",
     notes: [
+      "The host owns persistence and keyboard shortcuts. Supply open to control the sidebar. With defaultOpen, onOpenChange observes local changes.",
       "SidebarProvider uses the viewport breakpoint by default. In an embedded layout, measure its container and pass isMobile to use that width instead.",
     ],
     props: [
@@ -508,7 +538,9 @@ export const navigation: DocEntry[] = [
       "DatePicker is docked: type mm/dd/yyyy or open the calendar. It is controlled with value / onValueChange, or uncontrolled with defaultValue.",
       "DatePickerModal opens from trigger (any element) or from open / onOpenChange. The date is only handed over when OK is pressed, through onConfirm.",
       'Use mode="range" for a start and an end date; value and onConfirm then take { from, to }.',
-      "The calendar underneath is Calendar (react-day-picker), so its disabled matchers work: pass disabled to the modal or disabledDates to the docked picker.",
+      "Supplying value keeps the docked picker controlled even when it is undefined. Omit value to use defaultValue.",
+      "Disabled matchers apply to calendar selection and text input: pass disabled to the modal or disabledDates to the docked picker.",
+      "In the docked picker, choosing a day replaces invalid text and clears the error, even when you pick the selected day again. In controlled mode the field displays the date supplied by the parent.",
     ],
     props: [
       {
@@ -582,7 +614,7 @@ export const navigation: DocEntry[] = [
           {
             name: "disabledDates",
             type: "Matcher | Matcher[]",
-            description: "Dates the calendar will not let you pick.",
+            description: "Dates that cannot be selected or entered as text.",
           },
         ],
       },

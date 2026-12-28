@@ -112,6 +112,29 @@ describe("registry items", () => {
 });
 
 describe("the canvas view of a part", () => {
+  it("places a single ripple on a native button and lets the animation be disabled", () => {
+    const ripple = partBySlug("ripple")!;
+    const tree = treeOf(ripple, { label: "Hold", disableRipple: true });
+    expect(tree.type).toBe("button");
+    expect(tree.props?.type).toBe("button");
+    expect(tree.children).toEqual([h("Ripple", { disabled: true }), "Hold"]);
+    expect(itemsOf(namesIn(tree))).toEqual(["ripple"]);
+    expect(renderToStaticMarkup(renderNode(viewOf(ripple))).match(/data-slot="ripple"/g)).toHaveLength(1);
+  });
+
+  it("keeps toast text and type in the drawing, live trigger and exported action", () => {
+    const toast = partBySlug("toast")!;
+    const props = { label: "Send", title: 'Saved "draft"', description: "One\nTwo", type: "warning" };
+    const { label, ...options } = props;
+    expect(viewOf(toast, props).children).toEqual([h("ToastPreview", options)]);
+    const live = viewOf(toast, props, undefined, undefined, true);
+    expect(renderToStaticMarkup(renderNode(live))).toContain(label);
+    const tree = treeOf(toast, props);
+    expect(printNode(tree).join("\n")).toContain(`toastManager.add(${JSON.stringify(options)})`);
+    expect(importLines(namesIn(tree))).toContain('import { toast as toastManager } from "@/components/m3e/toast"');
+    expect(printNode(treeOf(toast, { type: "default" })).join("\n")).not.toContain('"type"');
+  });
+
   it("draws every part, open where it opens something", () => {
     for (const d of PARTS) {
       const html = renderToStaticMarkup(createElement("div", null, renderNode(viewOf(d, defaultValues(d)))));
