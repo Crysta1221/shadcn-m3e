@@ -376,7 +376,7 @@ export const actions: DocEntry[] = [
     imports: [{ from: "ripple", names: ["Ripple"] }],
     notes: [
       "Place Ripple directly inside a button or link. Apply state-layer and focus-ring to the control. The ripple follows its corners and uses currentColor unless you set --ripple-color.",
-      "Style the control with data-press while the pointer or activation key is down. A quick release clears the state while the ripple finishes.",
+      "Style the control with data-press while the pointer or activation key is down. Release clears it immediately. The ripple starts fading once it has been visible for at least 225ms and the press has ended, even with reduced motion.",
       "When controls with Ripple are nested, the innermost control owns the feedback even if its animation is disabled. Click handlers still receive bubbling events.",
     ],
     props: [

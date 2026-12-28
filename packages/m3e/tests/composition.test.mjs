@@ -1487,6 +1487,87 @@ void test("generated press times are the first whole millisecond at 75% on each 
   }
 })
 
+async function rippleTiming(t, reducedMotion) {
+  const { page, render } = await fixture(t)
+  await page.emulateMedia({ reducedMotion })
+  await render("pressShapes", "expressive")
+  const button = page.getByRole("button", { name: "Send" })
+  const ripple = button.locator(".m3-ripple")
+  await ripple.waitFor({ state: "attached" })
+  // Advance elapsed time and timers independently of the browser's animation timeline.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(60000)
+  return {
+    pointer: (type, pointerType = "mouse") =>
+      button.dispatchEvent(type, {
+        pointerType,
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
+      }),
+    advance: (ms) => page.clock.runFor(ms),
+    pressed: () => button.getAttribute("data-press"),
+    visible: () => ripple.evaluate((el) => el.hasAttribute("data-pressed")),
+  }
+}
+
+for (const motion of ["no-preference", "reduce"]) {
+  void test(`ripple fades after 225ms or on a later release (${motion})`, async (t) => {
+    const { pointer, advance, pressed, visible } = await rippleTiming(t, motion)
+    await pointer("pointerdown")
+    await advance(30)
+    await pointer("pointerup")
+    assert.equal(await pressed(), null)
+    await advance(194)
+    assert.equal(await visible(), true)
+    await advance(1)
+    assert.equal(await visible(), false)
+
+    await pointer("pointerdown")
+    await advance(350)
+    assert.equal(await visible(), true)
+    await pointer("pointerup")
+    assert.equal(await visible(), false)
+  })
+}
+
+void test("the touch delay is outside the ripple minimum and cancellation skips the ripple", async (t) => {
+  const { pointer, advance, visible } = await rippleTiming(t, "reduce")
+  await pointer("pointerdown", "touch")
+  await advance(30)
+  await pointer("pointercancel", "touch")
+  await advance(150)
+  assert.equal(await visible(), false)
+
+  await pointer("pointerdown", "touch")
+  await advance(149)
+  assert.equal(await visible(), false)
+  await advance(1)
+  assert.equal(await visible(), true)
+  await advance(100)
+  await pointer("pointerup", "touch")
+  await advance(124)
+  assert.equal(await visible(), true)
+  await advance(1)
+  assert.equal(await visible(), false)
+})
+
+void test("a quick tap starts its ripple on release and cannot end the next ripple", async (t) => {
+  const { pointer, advance, visible } = await rippleTiming(t, "reduce")
+  await pointer("pointerdown", "touch")
+  await advance(30)
+  await pointer("pointerup", "touch")
+  assert.equal(await visible(), true)
+  await advance(224)
+  assert.equal(await visible(), true)
+  await pointer("pointerdown")
+  await advance(1)
+  assert.equal(await visible(), true)
+  await pointer("pointerup")
+  await advance(224)
+  assert.equal(await visible(), false)
+})
+
 void test("nested presses and click ripples stay on the innermost tracked control", async (t) => {
   const { page, render } = await fixture(t)
   await render("nestedPress")

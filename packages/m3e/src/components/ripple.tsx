@@ -228,6 +228,7 @@ function trackRipple(
   press: HTMLElement
 ) {
   let grow: Animation | null = null
+  let startedAt = 0
   let pointerId: number | null = null
   let touchTimer = 0
   let pendingTouch: PointerEvent | null = null
@@ -249,6 +250,8 @@ function trackRipple(
 
     grow?.cancel()
     press.style.width = press.style.height = `${initial}px`
+    // Touch can delay the start, and the reduced-motion animation ends after 1ms.
+    startedAt = performance.now()
     press.setAttribute("data-pressed", "")
     grow = press.animate(
       {
@@ -270,12 +273,12 @@ function trackRipple(
   const end = () => {
     const animation = grow
     if (!animation) return
-    const played = Number(animation.currentTime ?? Infinity)
+    const elapsed = performance.now() - startedAt
     const release = () => {
       if (grow === animation) press.removeAttribute("data-pressed")
     }
-    if (played >= MINIMUM_RIPPLE_MS) release()
-    else window.setTimeout(release, MINIMUM_RIPPLE_MS - played)
+    if (elapsed >= MINIMUM_RIPPLE_MS) release()
+    else window.setTimeout(release, Math.ceil(MINIMUM_RIPPLE_MS - elapsed))
   }
 
   const cleanupUp = () => {
