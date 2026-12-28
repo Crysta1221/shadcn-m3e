@@ -1,6 +1,10 @@
 import { Ripple } from "@/components/m3e/ripple"
 
-export const meta = { title: "Pointer and keyboard feedback" }
+export const meta = {
+  title: "Pointer and keyboard feedback",
+  description:
+    "Press near an edge to see where the ripple starts. Focus the button and hold Space to start it in the center.",
+}
 
 export default function Demo() {
   return (

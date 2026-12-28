@@ -302,6 +302,10 @@ export const actions: DocEntry[] = [
       "Filter chips round out when selected. Input chips can represent people or removable values.",
     spec: "https://m3.material.io/components/chips/overview",
     imports: [{ from: "chip", names: ["Chip", "FilterChip", "InputChip"] }],
+    notes: [
+      "Give InputChip both onClick and onRemove for two separate buttons. Tab moves from the main action to the remove button. Removing the chip never triggers the main action.",
+      "Use removeLabel to name the value being removed. Delete and Backspace work while the remove button has focus.",
+    ],
     props: [
       {
         rows: [
@@ -323,16 +327,34 @@ export const actions: DocEntry[] = [
             description:
               "Height: 32dp, 40dp or 56dp; padding and icon size follow it.",
           },
+        ],
+      },
+      {
+        title: "InputChip",
+        rows: [
           {
             name: "person / selected",
             type: "boolean",
             description:
-              "InputChip only. People chips stay round. Selected chips use the secondary container.",
+              "People chips stay round. Selected chips use the secondary container.",
+          },
+          {
+            name: "onClick",
+            type: "MouseEventHandler<HTMLSpanElement>",
+            description:
+              "Turns the chip label into a button. Use aria-label to name its action.",
           },
           {
             name: "onRemove",
             type: "() => void",
-            description: "InputChip only: shows a remove button.",
+            description:
+              "Shows a remove button. Update your state in this callback to remove the chip.",
+          },
+          {
+            name: "removeLabel",
+            type: "string",
+            default: '"Remove"',
+            description: "Accessible name of the remove button.",
           },
         ],
       },
@@ -346,5 +368,28 @@ export const actions: DocEntry[] = [
     origin: "m3e",
     description: "Press feedback for custom interactive surfaces.",
     imports: [{ from: "ripple", names: ["Ripple"] }],
+    notes: [
+      "Place Ripple directly inside a button or link. Apply state-layer and focus-ring to the control. The ripple follows its corners and uses currentColor unless you set --ripple-color.",
+      "Style the control with data-press while the pointer or activation key is down. A quick release clears the state while the ripple finishes.",
+    ],
+    props: [
+      {
+        title: "Ripple",
+        rows: [
+          {
+            name: "disabled",
+            type: "boolean",
+            default: "false",
+            description:
+              "Hides the ripple animation. The control still tracks presses and accepts input.",
+          },
+          {
+            name: "className",
+            type: "string",
+            description: "Classes applied to the span that clips the ripple.",
+          },
+        ],
+      },
+    ],
   },
 ]

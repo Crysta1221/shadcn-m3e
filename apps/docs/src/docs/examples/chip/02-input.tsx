@@ -4,7 +4,8 @@ import { InputChip } from "@/components/m3e/chip"
 
 export const meta = {
   title: "Input chips",
-  description: "Use the close button, Delete or Backspace to remove a chip.",
+  description:
+    "Focus a remove button and press Delete or Backspace. Focus moves to the next chip when available.",
 }
 
 const initial = ["Kyoto", "Osaka", "Nara"]
