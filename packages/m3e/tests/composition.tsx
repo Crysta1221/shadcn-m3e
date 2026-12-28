@@ -1006,6 +1006,25 @@ const cases = (value: string) => ({
       )}
     </PortalContainer>
   ),
+  pressShapes: (
+    <div key={value} data-motion={value}>
+      <Button>Send</Button>
+      <Button disableRipple>Quiet</Button>
+      <Toggle>Star</Toggle>
+      <ButtonGroup variant="standard">
+        <Button style={{ width: 100 }}>Play</Button>
+        <Button style={{ width: 100 }}>Stop</Button>
+      </ButtonGroup>
+      <ToggleGroup>
+        <ToggleGroupItem value="a" style={{ width: 100 }}>
+          Left
+        </ToggleGroupItem>
+        <ToggleGroupItem value="b" style={{ width: 100 }}>
+          Right
+        </ToggleGroupItem>
+      </ToggleGroup>
+    </div>
+  ),
   standard: (
     <ButtonGroup variant="standard">
       <Button

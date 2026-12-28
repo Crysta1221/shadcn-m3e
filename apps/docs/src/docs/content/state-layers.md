@@ -30,12 +30,15 @@ Use `state-layer-<color>` to overlay another color, and `state-layer-circle` for
 Components set `data-press` while a pointer or activation key is held. Release, cancellation, focus loss or a new press clears that state. The ripple has its own minimum display time of 225ms and can finish after release. Synthetic clicks without a physical press still show a ripple. Use `data-press` for styling.
 
 ```tsx
-<button className="transition-shape rounded-full data-press:rounded-lg">
+<button className="relative transition-shape rounded-full data-press:rounded-lg">
+  <Ripple />
   Press me
 </button>
 ```
 
-A pointer press, Space or Enter sets `data-press` until release, cancellation, focus loss or replacement. For the ripple visual itself, Space holds until key release while Enter triggers on click, each keeping the 225ms minimum display time.
+On a quick tap, Button and Toggle can keep moving toward their pressed corners after `data-press` clears. Standard horizontal groups can also keep expanding the item. The temporary `data-press-shape` attribute lets each transition reach at least 75% of its travel before reversing. Clicks, selection and the state layer respond immediately. A longer press that has already reached the threshold needs no extra wait.
+
+Cancellation, focus loss, disabling the control or starting a new press interrupts this feedback. Reduced motion skips the wait. The ripple runs independently. Space holds it until key release and Enter triggers it on click, both with the same 225ms minimum.
 
 ## Ripple
 

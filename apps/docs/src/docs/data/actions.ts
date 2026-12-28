@@ -14,6 +14,7 @@ export const actions: DocEntry[] = [
     notes: [
       "Use it exactly like the shadcn/ui Button. The shadcn variant names (default, secondary, outline, ghost, destructive, link) map onto the M3 styles.",
       "Filled is the highest emphasis, then tonal, elevated, outlined and text.",
+      "On a quick tap, the corners reach at least 75% of their pressed shape before returning. This also works with disableRipple.",
       "Icon-only buttons use the icon-* sizes. They also come in narrow and wide widths.",
       "To make a link that looks like a button pass a link to render and set nativeButton={false}.",
     ],
@@ -68,6 +69,7 @@ export const actions: DocEntry[] = [
     spec: "https://m3.material.io/components/buttons/overview",
     imports: [{ from: "toggle", names: ["Toggle"] }],
     notes: [
+      "Selection changes on activation. On a quick tap, the corners travel at least 75% toward the pressed shape before settling into the new selection.",
       'The standard variant has no container until selected; icons of selected toggles are filled when you use `<Icon fill="auto" />`.',
     ],
     props: [
@@ -109,7 +111,7 @@ export const actions: DocEntry[] = [
       { from: "toggle-group", names: ["ToggleGroup", "ToggleGroupItem"] },
     ],
     notes: [
-      "A standard group uses size-specific spacing by default: pressing a button widens it by 15% and its neighbours make room.",
+      "In a standard horizontal group, a pressed toggle grows by up to 15% as its neighbours make room. A quick tap lets both width and corners reach at least 75% of their travel.",
       "spacing={0} is a connected group: 2dp gaps, size-specific corners, and the selected item turns fully round.",
     ],
     props: [
@@ -150,6 +152,9 @@ export const actions: DocEntry[] = [
         from: "button-group",
         names: ["ButtonGroup", "ButtonGroupSeparator", "ButtonGroupText"],
       },
+    ],
+    notes: [
+      "In a standard horizontal group, a pressed button grows by up to 15% as its neighbours make room. A quick tap lets both width and corners reach at least 75% of their travel.",
     ],
     props: [
       {

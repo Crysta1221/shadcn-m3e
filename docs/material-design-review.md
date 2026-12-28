@@ -14,10 +14,13 @@ need testing in their surrounding layout.
    controls marked as pressed. Moving focus while holding Space could leave
    the first control pressed indefinitely. The button group also uses this
    attribute to decide which neighbor should grow.
-   The working tree now releases the control on up, cancellation, blur or
-   replacement. The [Material Web ripple](https://github.com/material-components/material-web/blob/main/ripple/internal/ripple.ts)
-   keeps its independent visual lifetime. A short tap may reverse a shape
-   transition before the pressed geometry is fully reached.
+   Controls now clear `data-press` on release, cancellation, blur or replacement.
+   The [Material Web ripple](https://github.com/material-components/material-web/blob/main/ripple/internal/ripple.ts)
+   keeps its independent visual lifetime. Standard groups follow the
+   [Compose ButtonGroup](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ButtonGroup.kt#L976-L982)
+   minimum of 75% expansion before reversing. Applying the same threshold to
+   Button and Toggle corners is a Web design choice for consistent short taps.
+   See [Quick presses](../apps/docs/src/docs/content/motion.md#quick-presses).
 2. **Activation area, fixed.** Small buttons, toggles and interactive chips
    reserve space for a 48px activation area. The [chip](https://m3.material.io/components/chips/accessibility)
    remove action expands separately. Ancestor clipping or custom negative margins

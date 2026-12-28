@@ -1406,6 +1406,210 @@ void test("bottom sheets preserve popup stacking, backdrop clicks and viewport a
   assert.equal(await popup.evaluate((el) => el.offsetWidth), 588)
 })
 
+void test("generated press times are the first whole millisecond at 75% on each Web curve", async (t) => {
+  const { page, render } = await fixture(t)
+  for (const scheme of ["expressive", "standard"]) {
+    await render("pressShapes", scheme)
+    const crossings = await page
+      .locator(`#root > [data-motion=${scheme}]`)
+      .evaluate((el) => {
+        const style = getComputedStyle(el)
+        const ms = (property) => {
+          const value = style.getPropertyValue(property).trim()
+          return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000)
+        }
+        const crossing = (name, role) => {
+          const token = "--md-sys-motion-spring-" + role
+          const duration = ms(token + "-duration")
+          const easing = style.getPropertyValue(token).trim()
+          const minimum = ms(`--m3-press-${name}-min`)
+          const effect = new KeyframeEffect(null, [], { duration, easing })
+          const animation = new Animation(effect)
+          return [minimum - 1, minimum].map((time) => {
+            animation.currentTime = time
+            return effect.getComputedTiming().progress
+          })
+        }
+        return [
+          crossing("shape", "default-effects"),
+          crossing("width", "fast-spatial"),
+        ]
+      })
+    for (const [before, at] of crossings)
+      assert.ok(before < 0.75 && at >= 0.75, `${scheme}: ${before} → ${at}`)
+  }
+})
+
+void test("quick releases keep 75% of corner and standard group travel without holding the press", async (t) => {
+  const { page, render } = await fixture(t)
+  for (const scheme of ["expressive", "standard"]) {
+    await render("pressShapes", scheme)
+    const root = page.locator(`#root > [data-motion=${scheme}]`)
+    await root.waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    for (const name of ["Send", "Star", "Play", "Left"]) {
+      const button = root.getByRole("button", { name, exact: true })
+      const sample = await button.evaluate(async (el) => {
+        const pointer = (type) =>
+          el.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: 1,
+              pointerType: "mouse",
+              isPrimary: true,
+              bubbles: true,
+            })
+          )
+        const geometry = () => [
+          parseFloat(getComputedStyle(el).borderTopLeftRadius),
+          el.getBoundingClientRect().width,
+        ]
+        geometry()
+        pointer("pointerdown")
+        // Let the group's MutationObserver establish the numeric flex bases.
+        await Promise.resolve()
+        const transitions = el
+          .getAnimations()
+          .filter((a) => a instanceof CSSTransition)
+        // Exercise release both before the first frame and during playback.
+        if (el.closest('[data-motion="standard"]'))
+          await Promise.all(transitions.map((a) => a.ready))
+        for (const animation of transitions) animation.currentTime = 30
+        const start = geometry()
+        pointer("pointerup")
+        el.click()
+        const pressed = el.hasAttribute("data-press")
+        const held = el.hasAttribute("data-press-shape")
+        const ripple = !!el.querySelector(".m3-ripple[data-pressed]")
+        if (held)
+          await new Promise((done, reject) => {
+            const timeout = setTimeout(
+              () => reject(new Error("Shape did not release")),
+              2000
+            )
+            const observer = new MutationObserver(() => {
+              observer.disconnect()
+              clearTimeout(timeout)
+              done()
+            })
+            observer.observe(el, { attributeFilter: ["data-press-shape"] })
+          })
+        return { start, pressed, held, ripple, end: geometry() }
+      })
+      const message = `${scheme} ${name} ${JSON.stringify(sample)}`
+      assert.ok(!sample.pressed && sample.held && sample.ripple, message)
+      // 20px → 8px corners, 100px → 115px width.
+      assert.ok(sample.start[0] > 11 && sample.end[0] <= 11, message)
+      if (name === "Play" || name === "Left")
+        assert.ok(sample.start[1] < 111.25 && sample.end[1] >= 111.25, message)
+      if (name === "Star" || name === "Left")
+        assert.equal(await button.getAttribute("aria-pressed"), "true")
+    }
+    await root
+      .locator("[data-expanding]")
+      .first()
+      .waitFor({ state: "detached" })
+    for (const name of ["Send", "Star", "Play", "Left"]) {
+      const button = root.getByRole("button", { name, exact: true })
+      const radius = await button.evaluate(async (el) => {
+        await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+        return getComputedStyle(el).borderTopLeftRadius
+      })
+      assert.equal(radius, name === "Star" || name === "Left" ? "12px" : "20px")
+    }
+  }
+})
+
+void test("a shape hold is independent of ripple and ends on interruption", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("pressShapes", "expressive")
+  const quiet = page.getByRole("button", { name: "Quiet" })
+  await quiet.focus()
+  const result = await quiet.evaluate(async (button) => {
+    const key = (type, target = button) =>
+      target.dispatchEvent(new KeyboardEvent(type, { key: " ", bubbles: true }))
+    const held = () => button.hasAttribute("data-press-shape")
+    const tap = () => {
+      // Start each tap from rest so a prior reversal cannot shorten the next.
+      for (const a of button.getAnimations()) a.finish()
+      key("keydown")
+      key("keyup")
+      return (
+        held() &&
+        !button.hasAttribute("data-press") &&
+        !button.querySelector(".m3-ripple[data-pressed]")
+      )
+    }
+    const beforeBlur = tap()
+    button.blur()
+    const afterBlur = held()
+    const beforeDisable = tap()
+    button.disabled = true
+    await Promise.resolve()
+    const afterDisable = held()
+    button.disabled = false
+    const beforeNext = tap()
+    const next = button.previousElementSibling
+    key("keydown", next)
+    const replaced = !held() && next.hasAttribute("data-press")
+    for (const a of next.getAnimations()) a.finish()
+    key("keyup", next)
+    const longReleased = !next.matches("[data-press],[data-press-shape]")
+    return {
+      beforeBlur,
+      afterBlur,
+      beforeDisable,
+      afterDisable,
+      beforeNext,
+      replaced,
+      longReleased,
+    }
+  })
+  assert.deepEqual(result, {
+    beforeBlur: true,
+    afterBlur: false,
+    beforeDisable: true,
+    afterDisable: false,
+    beforeNext: true,
+    replaced: true,
+    longReleased: true,
+  })
+})
+
+function releasesImmediately(button, type) {
+  return button.evaluate(async (el, event) => {
+    const pointer = (name) =>
+      el.dispatchEvent(
+        new PointerEvent(name, {
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          bubbles: true,
+        })
+      )
+    pointer("pointerdown")
+    await Promise.resolve()
+    const before = el.hasAttribute("data-press")
+    pointer(event)
+    return before && !el.matches("[data-press],[data-press-shape]")
+  }, type)
+}
+
+void test("cancellation, reduced motion and connected groups skip the press minimum", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("pressShapes", "expressive")
+  const play = page.getByRole("button", { name: "Play" })
+  assert.ok(await releasesImmediately(play, "pointercancel"))
+  await page.locator("[data-expanding]").waitFor({ state: "detached" })
+  await render("connected")
+  const buttons = page.getByRole("button", { name: "A", exact: true })
+  assert.ok(await releasesImmediately(buttons.first(), "pointerup"))
+  assert.ok(await releasesImmediately(buttons.last(), "pointerup"))
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await render("pressShapes", "standard")
+  assert.ok(await releasesImmediately(play, "pointerup"))
+  assert.equal(await page.locator("[data-expanding]").count(), 0)
+})
+
 async function pressGroup(page, name = "Play") {
   const target = page.getByRole("button", { name })
   // Waiting for a stable neighbour would miss the interruption.
@@ -2163,6 +2367,18 @@ void test("auto icons, RTL split corners and ripple ownership survive interrupte
       ["20px", "4px"],
     ]
   )
+  const save = page.getByRole("button", { name: "Save", exact: true })
+  assert.ok(await releasesImmediately(save, "pointerup"))
+  await save.dispatchEvent("keydown", { key: " " })
+  assert.deepEqual(
+    await save.evaluate((el) => {
+      for (const animation of el.getAnimations()) animation.finish()
+      const style = getComputedStyle(el)
+      return [style.borderTopLeftRadius, style.borderTopRightRadius]
+    }),
+    ["12px", "20px"]
+  )
+  await save.dispatchEvent("keyup", { key: " " })
   const hold = page.getByRole("button", { name: "Hold" })
   await hold.dispatchEvent("pointerdown", {
     pointerId: 1,

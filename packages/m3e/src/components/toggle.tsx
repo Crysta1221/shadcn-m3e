@@ -11,7 +11,7 @@ import { Ripple } from "@/components/m3e/ripple"
  * Base UI marks the selected state with `data-pressed`.
  */
 const toggleVariants = cva(
-  "group/toggle state-layer relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-(--btn-r) border border-transparent text-label-large whitespace-nowrap focus-ring transition-shape outline-none select-none disabled:pointer-events-none disabled:bg-on-surface/10! disabled:text-on-surface/38! data-press:rounded-(--btn-r-pressed) data-pressed:rounded-(--btn-r-selected) data-pressed:data-press:rounded-(--btn-r-pressed) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>*:not([data-slot=ripple])]:relative [&>*:not([data-slot=ripple])]:z-1",
+  "group/toggle state-layer relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-(--btn-r) border border-transparent text-label-large whitespace-nowrap focus-ring transition-shape outline-none select-none disabled:pointer-events-none disabled:bg-on-surface/10! disabled:text-on-surface/38! data-press:rounded-(--btn-r-pressed) data-press-shape:rounded-(--btn-r-pressed) data-pressed:rounded-(--btn-r-selected) data-pressed:data-press:rounded-(--btn-r-pressed) data-pressed:data-press-shape:rounded-(--btn-r-pressed) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>*:not([data-slot=ripple])]:relative [&>*:not([data-slot=ripple])]:z-1",
   {
     variants: {
       variant: {

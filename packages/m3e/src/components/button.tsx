@@ -15,7 +15,7 @@ import { Ripple } from "@/components/m3e/ripple"
  *   --btn-r-selected corner of a selected toggle (round ↔ square swap)
  */
 const buttonVariants = cva(
-  "group/button state-layer relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--btn-r) border border-transparent whitespace-nowrap focus-ring transition-shape outline-none select-none aria-invalid:border-error data-press:rounded-(--btn-r-pressed) m3-disabled:pointer-events-none m3-disabled:cursor-default m3-disabled:border-transparent! m3-disabled:bg-on-surface/10! m3-disabled:text-on-surface/38! m3-disabled:shadow-none! [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>*:not([data-slot=ripple])]:relative [&>*:not([data-slot=ripple])]:z-1",
+  "group/button state-layer relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--btn-r) border border-transparent whitespace-nowrap focus-ring transition-shape outline-none select-none aria-invalid:border-error data-press:rounded-(--btn-r-pressed) data-press-shape:rounded-(--btn-r-pressed) m3-disabled:pointer-events-none m3-disabled:cursor-default m3-disabled:border-transparent! m3-disabled:bg-on-surface/10! m3-disabled:text-on-surface/38! m3-disabled:shadow-none! [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>*:not([data-slot=ripple])]:relative [&>*:not([data-slot=ripple])]:z-1",
   {
     variants: {
       variant: {

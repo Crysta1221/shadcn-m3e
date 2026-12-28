@@ -128,6 +128,8 @@
   --md-sys-motion-spring-default-effects-duration: 200ms;
   --md-sys-motion-spring-slow-effects: cubic-bezier(0.34, 0.88, 0.34, 1);
   --md-sys-motion-spring-slow-effects-duration: 300ms;
+  --m3-press-shape-min: 69ms;
+  --m3-press-width-min: 68ms;
 }
 
 [data-motion="standard"] {
@@ -143,4 +145,6 @@
   --md-sys-motion-spring-default-effects-duration: 200ms;
   --md-sys-motion-spring-slow-effects: cubic-bezier(0.34, 0.88, 0.34, 1);
   --md-sys-motion-spring-slow-effects-duration: 300ms;
+  --m3-press-shape-min: 69ms;
+  --m3-press-width-min: 72ms;
 }

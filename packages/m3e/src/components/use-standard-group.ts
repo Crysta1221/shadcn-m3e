@@ -176,7 +176,9 @@ export function useStandardGroup(
       const index = items.findIndex((el) => el.hasAttribute("data-press"))
       if (index >= 0) return animate(items, index, current)
       if (!sized.length) return
-      // Ripple clears data-press on pointerup, before click can change the label.
+      // A short press keeps the original widths in flight until 75% progress.
+      if (items.some((el) => el.hasAttribute("data-press-shape"))) return
+      // Even a long press can release before click changes the label.
       frame = requestAnimationFrame(() => {
         if (revision === current) animate(items, index, current)
       })
@@ -194,7 +196,7 @@ export function useStandardGroup(
     observer.observe(group, {
       childList: true,
       subtree: true,
-      attributeFilter: ["data-press"],
+      attributeFilter: ["data-press", "data-press-shape"],
     })
     reduced.addEventListener("change", layout)
     layout()

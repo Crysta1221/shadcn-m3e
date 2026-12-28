@@ -5,8 +5,8 @@ import { cn } from "@/lib/m3e/cn"
 /*
  * Press feedback for M3 components.
  *
- * 1. The control tracks the current interaction. Releasing a button lets
- *    its shape return immediately, even while its ripple is still visible.
+ * 1. The control tracks the current interaction. A short tap can leave a
+ *    button's shape animating independently of both the press and ripple.
  *
  * 2. Ripple — port of Material Web's <md-ripple> press animation (Apache-2.0,
  *    material-components/material-web ripple/internal/ripple.ts): a soft-edged
@@ -51,44 +51,122 @@ function controlOf(host: HTMLElement): HTMLElement | null {
 // https://m3.material.io/foundations/interaction/states/applying-states
 const activePress = new WeakMap<Document, () => void>()
 
+// Sample CSS transitions once on release. Their clocks can start later than
+// pointerdown, especially when a group first has to measure its neighbours.
+function shapeHold(target: HTMLElement) {
+  const parent = target.parentElement
+  const expanding = parent?.hasAttribute("data-expanding")
+  // Button and Toggle keep data-shape even when a render prop changes the slot.
+  if (!expanding && !target.hasAttribute("data-shape")) return undefined
+  if (
+    parent?.matches(
+      '[data-slot="split-button"], [data-slot="button-group"][data-variant="connected"], [data-slot="toggle-group"][data-spacing="0"]'
+    )
+  )
+    return undefined
+
+  let cornerTime = Infinity
+  let widthTime = Infinity
+  let pending = false
+  for (const animation of target.getAnimations()) {
+    if (!(animation instanceof CSSTransition)) continue
+    const property = animation.transitionProperty
+    const elapsed = Number(animation.currentTime ?? 0)
+    if (property === "flex-basis" && expanding) widthTime = elapsed
+    else if (property.endsWith("-radius"))
+      cornerTime = Math.min(cornerTime, elapsed)
+    else continue
+    pending ||= animation.pending
+  }
+  if (cornerTime === Infinity && widthTime === Infinity) return undefined
+  const style = getComputedStyle(target)
+  const remaining = (token: string, elapsed: number) => {
+    if (elapsed === Infinity) return 0
+    // A CSS minifier may rewrite milliseconds as fractional seconds.
+    const time = style.getPropertyValue(token).trim()
+    const minimum = Number.parseFloat(time) * (time.endsWith("ms") ? 1 : 1000)
+    return Number.isFinite(minimum) ? minimum - elapsed : 0
+  }
+  const duration = Math.max(
+    remaining("--m3-press-shape-min", cornerTime),
+    remaining("--m3-press-width-min", widthTime)
+  )
+  if (duration <= 0) return undefined
+  return { duration, pending }
+}
+
 function trackPress(target: HTMLElement) {
   const doc = target.ownerDocument
   const win = doc.defaultView ?? window
   let input: number | string | null = null
+  let hold: Animation | undefined
+  let reduced: MediaQueryList | undefined
 
-  const release = () => {
-    if (input === null) return
-    input = null
-    disabled.disconnect()
-    activePress.delete(doc)
+  const endInput = () => {
     target.removeAttribute("data-press")
     doc.removeEventListener("pointerup", onPointerEnd, true)
     doc.removeEventListener("pointercancel", onPointerEnd, true)
     doc.removeEventListener("keyup", onKeyUp, true)
-    target.removeEventListener("blur", release)
-    win.removeEventListener("blur", release)
+    input = null
+  }
+  const cancel = () => {
+    if (activePress.get(doc) !== cancel) return
+    activePress.delete(doc)
+    if (input !== null) endInput()
+    if (hold) {
+      hold.onfinish = null
+      hold.cancel()
+      hold = undefined
+    }
+    target.removeAttribute("data-press-shape")
+    reduced?.removeEventListener("change", cancel)
+    reduced = undefined
+    disabled.disconnect()
+    target.removeEventListener("blur", cancel)
+    win.removeEventListener("blur", cancel)
+  }
+  const release = () => {
+    const timing = shapeHold(target)
+    if (!timing) return cancel()
+    reduced = win.matchMedia("(prefers-reduced-motion: reduce)")
+    if (reduced.matches) return cancel()
+    reduced.addEventListener("change", cancel)
+    target.setAttribute("data-press-shape", "")
+    endInput()
+    // A targetless effect shares the CSS clock without reading every frame.
+    // Pending transitions start on the next frame. For running transitions
+    // count from the frame we sampled so play() doesn't add another frame.
+    hold = new Animation(
+      new KeyframeEffect(null, [], timing.duration),
+      doc.timeline
+    )
+    hold.onfinish = cancel
+    if (timing.pending) hold.play()
+    else hold.startTime = doc.timeline.currentTime
   }
   // Disabling an unfocused control may suppress both blur and pointerup.
   const disabled = new MutationObserver(() => {
-    if (isDisabled(target)) release()
+    if (isDisabled(target)) cancel()
   })
   const down = (source: number | string) => {
     activePress.get(doc)?.()
-    activePress.set(doc, release)
+    activePress.set(doc, cancel)
     input = source
     disabled.observe(target, { attributeFilter: disabledAttributes })
     target.setAttribute("data-press", "")
     doc.addEventListener("pointerup", onPointerEnd, true)
     doc.addEventListener("pointercancel", onPointerEnd, true)
     doc.addEventListener("keyup", onKeyUp, true)
-    target.addEventListener("blur", release)
-    win.addEventListener("blur", release)
+    target.addEventListener("blur", cancel)
+    win.addEventListener("blur", cancel)
   }
   const onPointerDown = (e: PointerEvent) => {
     if (e.isPrimary && e.button === 0 && !isDisabled(target)) down(e.pointerId)
   }
   const onPointerEnd = (e: PointerEvent) => {
-    if (input === e.pointerId) release()
+    if (input !== e.pointerId) return
+    if (e.type === "pointercancel") cancel()
+    else release()
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== target || e.repeat || isDisabled(target)) return
@@ -102,7 +180,7 @@ function trackPress(target: HTMLElement) {
   target.addEventListener("pointerdown", onPointerDown)
   target.addEventListener("keydown", onKeyDown)
   return () => {
-    release()
+    cancel()
     target.removeEventListener("pointerdown", onPointerDown)
     target.removeEventListener("keydown", onKeyDown)
   }

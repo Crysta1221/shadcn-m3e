@@ -37,13 +37,36 @@ const SCHEMES = {
   },
 } as const
 
+function cubic(t: number, a: number, b: number) {
+  return 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3
+}
+
+// Compose ButtonGroup waits for 75% expansion. Use the same threshold for
+// button corners on the Web. Solve y(t) for distance, then x(t) for time.
+function pressMinimum([duration, curve]: readonly [number, string]) {
+  const [x1, y1, x2, y2] = curve.split(",").map(Number)
+  let low = 0
+  let high = 1
+  // Both motion schemes cross 0.75 only once, even with spatial overshoot.
+  for (let i = 0; i < 24; i++) {
+    const mid = (low + high) / 2
+    if (cubic(mid, y1, y2) < 0.75) low = mid
+    else high = mid
+  }
+  return Math.ceil(duration * cubic(high, x1, x2))
+}
+
 function springCss(scheme: keyof typeof SCHEMES, indent: string) {
-  return Object.entries(SCHEMES[scheme])
-    .flatMap(([name, [duration, curve]]) => [
-      `${indent}--md-sys-motion-spring-${name}: cubic-bezier(${curve});`,
-      `${indent}--md-sys-motion-spring-${name}-duration: ${duration}ms;`,
-    ])
-    .join("\n")
+  const roles = SCHEMES[scheme]
+  const tokens = Object.entries(roles).flatMap(([name, [duration, curve]]) => [
+    `${indent}--md-sys-motion-spring-${name}: cubic-bezier(${curve});`,
+    `${indent}--md-sys-motion-spring-${name}-duration: ${duration}ms;`,
+  ])
+  tokens.push(
+    `${indent}--m3-press-shape-min: ${pressMinimum(roles["default-effects"])}ms;`,
+    `${indent}--m3-press-width-min: ${pressMinimum(roles["fast-spatial"])}ms;`
+  )
+  return tokens.join("\n")
 }
 
 /* ---------- output ---------- */
