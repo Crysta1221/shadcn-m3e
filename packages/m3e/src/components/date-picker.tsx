@@ -650,6 +650,9 @@ function DatePicker(props: DatePickerProps) {
           disabled={disabledDates}
           className="p-3"
           onSelect={(next) => {
+            // Reselecting the same day must discard the draft even when the
+            // timestamp stays unchanged. A controlled host owns the final date.
+            setText(formatDateInput(controlled ? date : next))
             commit(next)
             setOpen(false)
           }}

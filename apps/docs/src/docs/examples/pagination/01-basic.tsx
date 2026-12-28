@@ -10,6 +10,7 @@ import {
 
 export const meta = {
   title: "Basic",
+  description: "Use links when each page has its own URL.",
 }
 
 export default function Demo() {

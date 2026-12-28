@@ -479,6 +479,18 @@ const series = [
 ]
 
 const cases = (value: string) => ({
+  pageActions: (
+    <>
+      <button>Before</button>
+      <PaginationLink isActive onClick={() => (document.title += "2")}>
+        2
+      </PaginationLink>
+      <PaginationLink aria-disabled onClick={() => (document.title += "3")}>
+        3
+      </PaginationLink>
+      <button>After</button>
+    </>
+  ),
   navigationFocus: (
     <>
       <NavigationMenu>
@@ -1135,6 +1147,32 @@ const cases = (value: string) => ({
     </div>
   ),
   date: <DatePicker disabled={value === "disabled"} />,
+  dateDraft: (
+    <DatePicker
+      {...(value === "controlled"
+        ? { value: new Date(2026, 4, 14) }
+        : { defaultValue: new Date(2026, 4, 14) })}
+      disabledDates={new Date(2026, 4, 15)}
+      onValueChange={(date) => {
+        document.title += date?.getDate()
+      }}
+    />
+  ),
+  toolbarVisibility: (
+    <>
+      <button>Before</button>
+      <DockedToolbar>
+        <span>
+          <button>A</button>
+        </span>
+        <button>B</button>
+        <PaginationLink onClick={() => (document.title = "C")}>
+          C
+        </PaginationLink>
+      </DockedToolbar>
+      <button>After</button>
+    </>
+  ),
   fieldset: (
     <DockedToolbar>
       <fieldset disabled>

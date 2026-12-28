@@ -715,6 +715,68 @@ void test("enabling a disabled date input leaves its popup closed", async (t) =>
   )
 })
 
+for (const mode of ["controlled", "uncontrolled"]) {
+  void test(`reselecting the same day clears an invalid ${mode} date draft`, async (t) => {
+    const { page, render } = await smallViewport(t)
+    await render("dateDraft", mode)
+    const input = page.getByRole("textbox")
+    const choose = page.getByRole("button", { name: "Choose date" })
+    const popup = page.locator('[data-slot="popover-content"]')
+    assert.equal(await input.inputValue(), "05/14/2026")
+    await input.fill("05/15/2026")
+    await page.getByText("Date unavailable.").waitFor()
+    assert.equal(await page.title(), "")
+    await choose.click()
+    await popup.locator("button[data-selected-single=true]").click()
+    await popup.waitFor({ state: "detached" })
+    assert.equal(await input.inputValue(), "05/14/2026")
+    assert.equal(await input.getAttribute("aria-invalid"), null)
+    assert.equal(await input.getAttribute("aria-describedby"), null)
+    assert.equal(await page.title(), "14")
+
+    // A controlled host may decline a new date by keeping its value.
+    await input.fill("05/")
+    await choose.click()
+    await popup.getByRole("button", { name: /May 16/ }).click()
+    await popup.waitFor({ state: "detached" })
+    assert.equal(await page.title(), "1416")
+    assert.equal(
+      await input.inputValue(),
+      mode === "controlled" ? "05/14/2026" : "05/16/2026"
+    )
+  })
+}
+
+void test("toolbar skips aria-hidden controls and groups without leaving stale tab stops", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("toolbarVisibility")
+  const toolbar = page.getByRole("toolbar")
+  const buttons = toolbar.getByRole("button", { includeHidden: true })
+  const indices = () =>
+    buttons.evaluateAll((items) => items.map((item) => item.tabIndex))
+  await toolbar.waitFor()
+  assert.deepEqual(await indices(), [0, -1, -1])
+  await buttons.first().evaluate((el) => el.setAttribute("aria-hidden", "true"))
+  assert.deepEqual(await indices(), [-1, 0, -1])
+  await page.getByRole("button", { name: "Before" }).press("Tab")
+  assert.equal(await page.locator(":focus").textContent(), "B")
+  await page.keyboard.press("Tab")
+  assert.equal(await page.locator(":focus").textContent(), "After")
+  await toolbar.locator(":scope > span").evaluate((el) => {
+    el.setAttribute("aria-hidden", "true")
+    el.firstElementChild.removeAttribute("aria-hidden")
+  })
+  await buttons.nth(1).press("ArrowLeft")
+  assert.equal(await page.locator(":focus").textContent(), "C")
+  await page.keyboard.press("Enter")
+  assert.equal(await page.title(), "C")
+  await toolbar
+    .locator(":scope > span")
+    .evaluate((el) => el.removeAttribute("aria-hidden"))
+  await page.keyboard.press("ArrowRight")
+  assert.deepEqual(await indices(), [0, -1, -1])
+})
+
 void test("a retained panel keeps one toolbar tab stop through visibility and disabled changes", async (t) => {
   const { page, render } = await fixture(t)
   await render("toolbar")
@@ -1817,6 +1879,28 @@ async function focusOutline(el) {
   const style = getComputedStyle(el)
   return [style.outlineStyle, style.outlineWidth, style.outlineOffset]
 }
+
+void test("pagination without href supports Tab, Enter and Space and skips disabled actions", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("pageActions")
+  await page.getByRole("button", { name: "Before" }).press("Tab")
+  assert.equal(await page.locator(":focus").textContent(), "2")
+  const action = page.getByRole("button", { name: "2" })
+  assert.equal(await action.getAttribute("aria-current"), "page")
+  await page.keyboard.press("Enter")
+  assert.equal(await page.title(), "2")
+  await page.keyboard.down("Space")
+  assert.equal(await page.title(), "2")
+  await page.keyboard.up("Space")
+  assert.equal(await page.title(), "22")
+  await page.keyboard.press("Tab")
+  assert.equal(await page.locator(":focus").textContent(), "After")
+  const disabled = page.getByRole("button", { name: "3", disabled: true })
+  await disabled.evaluate((el) => el.click())
+  await disabled.press("Enter")
+  await disabled.press("Space")
+  assert.equal(await page.title(), "22")
+})
 
 void test("popup links, pagination, calendar dropdowns and app bar titles remain accessible", async (t) => {
   const { page, render } = await smallViewport(t)

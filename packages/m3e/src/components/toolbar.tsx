@@ -22,16 +22,19 @@ const CONTENT =
 const toolbarItems = (element: HTMLDivElement) =>
   Array.from(
     element.querySelectorAll<HTMLElement>(
-      ':is(button,a,input,[role="checkbox"]):not([aria-hidden="true"],input[type="hidden"])'
+      'button,a,input:not([type="hidden"]),[role="checkbox"]'
     )
   ).filter((item) => item.closest('[role="toolbar"]') === element)
 
 // Outer panels can hide or disable the whole toolbar without notifying its
 // observer. Keep a tab stop ready for when the panel becomes interactive.
 function available(item: HTMLElement) {
-  if (item.matches("a:not([href])")) return false
+  if (item.matches('a:not([href],[role="button"])')) return false
   const toolbar = item.closest('[role="toolbar"]')
-  const blocked = item.closest('[aria-disabled="true"],[inert],[hidden]')
+  // Keep hidden items in the managed set so they lose any previous tab stop.
+  const blocked = item.closest(
+    '[aria-disabled="true"],[aria-hidden="true"],[inert],[hidden]'
+  )
   if (blocked && toolbar?.contains(blocked)) return false
 
   // The browser resolves fieldset inheritance, including the legend exception.
