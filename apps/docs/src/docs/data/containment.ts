@@ -408,6 +408,7 @@ export const containment: DocEntry[] = [
     notes: [
       "Item adds a state layer and ripple automatically for a button, an anchor with href, or an onClick handler on the item or its render element.",
       "For a custom link or button, pass interactive and forward the supplied props, ref and children to the underlying control. The control provides keyboard access and semantics.",
+      "Changing interactive preserves the state of children such as an input. For trusted HTML, use dangerouslySetInnerHTML on a non-interactive Item with no children.",
     ],
     props: [
       {

@@ -68,10 +68,26 @@ function SelectTrigger({
   if (
     label &&
     !props["aria-label"] &&
+    !props["aria-labelledby"] &&
     !element?.props["aria-label"] &&
     !element?.props["aria-labelledby"]
   ) {
-    props["aria-labelledby"] ??= labelId
+    const render = props.render
+    if (typeof render === "function") {
+      // A callback can supply its own name after spreading the trigger props.
+      props.render = (trigger, state) => {
+        const result = render(trigger, state)
+        if (
+          !React.isValidElement<React.AriaAttributes>(result) ||
+          result.props["aria-label"] ||
+          result.props["aria-labelledby"]
+        )
+          return result
+        return React.cloneElement(result, { "aria-labelledby": labelId })
+      }
+    } else {
+      props["aria-labelledby"] = labelId
+    }
   }
   const existing = element?.props["aria-describedby"]
   if (supporting || existing) {

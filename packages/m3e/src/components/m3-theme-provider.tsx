@@ -135,10 +135,12 @@ export function M3ThemeProvider({
   const key = persist ? storageKey : null
   const [scope, setScope] = React.useState(() => ({ key }))
   if (scope.key !== key) setScope({ key })
+  // A reset can run in a child layout effect before an older edit is written.
+  const resets = React.useRef(new WeakMap<typeof scope, number>())
   const [choice, setChoice] = React.useState<{
     scope: typeof scope
     saved: M3Theme | null
-    edited: boolean
+    revision?: number
   } | null>(null)
   const saved = choice?.scope === scope ? choice.saved : null
   const theme = saved ?? defaults
@@ -149,7 +151,7 @@ export function M3ThemeProvider({
     if (choice?.scope === scope) return
     const initial = load(scope.key, defaults)
     setChoice((prev) =>
-      prev?.scope === scope ? prev : { scope, saved: initial, edited: false }
+      prev?.scope === scope ? prev : { scope, saved: initial }
     )
   }, [choice, scope, defaults])
 
@@ -202,10 +204,14 @@ export function M3ThemeProvider({
   }, [theme.motion, theme.shapeScale])
 
   React.useEffect(() => {
-    if (!choice?.edited || choice.scope.key === null) return
+    if (
+      !choice?.saved ||
+      choice.scope.key === null ||
+      choice.revision !== (resets.current.get(choice.scope) ?? 0)
+    )
+      return
     try {
-      if (choice.saved === null) localStorage.removeItem(choice.scope.key)
-      else localStorage.setItem(choice.scope.key, JSON.stringify(choice.saved))
+      localStorage.setItem(choice.scope.key, JSON.stringify(choice.saved))
     } catch {
       // Storage may be full or blocked. The theme still applies.
     }
@@ -235,13 +241,14 @@ export function M3ThemeProvider({
   }, [scope])
 
   const edit = React.useCallback(
-    (change: (prev: M3Theme) => M3Theme | null, replaceColor = true) => {
+    (change: (prev: M3Theme) => M3Theme, replaceColor = true) => {
       if (active.current !== scope) return
       if (replaceColor) selection.current?.abort()
+      const revision = resets.current.get(scope) ?? 0
       setChoice((prev) => {
         const current =
           prev?.scope === scope ? prev.saved : load(scope.key, defaults)
-        return { scope, saved: change(current ?? defaults), edited: true }
+        return { scope, saved: change(current ?? defaults), revision }
       })
     },
     [scope, defaults]
@@ -271,7 +278,20 @@ export function M3ThemeProvider({
     [edit]
   )
 
-  const resetTheme = React.useCallback(() => edit(() => null), [edit])
+  const resetTheme = React.useCallback(() => {
+    if (active.current !== scope) return
+    selection.current?.abort()
+    resets.current.set(scope, (resets.current.get(scope) ?? 0) + 1)
+    // The same action can unmount the provider before its effects run.
+    if (scope.key !== null) {
+      try {
+        localStorage.removeItem(scope.key)
+      } catch {
+        // Blocked storage must not prevent the in-memory reset.
+      }
+    }
+    setChoice({ scope, saved: null })
+  }, [scope])
 
   const value = React.useMemo(
     () => ({

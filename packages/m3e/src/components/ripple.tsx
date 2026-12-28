@@ -95,7 +95,36 @@ function shapeHold(target: HTMLElement) {
   return { duration, pending }
 }
 
+// A control still owns its input when its ripple animation is turned off.
+// Share the tracker if multiple ripple hosts point at the same control.
+const pressTargets = new WeakMap<
+  EventTarget,
+  { users: number; dispose: () => void }
+>()
+
+function ownsInteraction(event: Event, target: HTMLElement) {
+  for (const node of event.composedPath()) {
+    if (pressTargets.has(node)) return node === target
+  }
+  return false
+}
+
 function trackPress(target: HTMLElement) {
+  let tracker = pressTargets.get(target)
+  if (!tracker) {
+    tracker = { users: 0, dispose: watchPress(target) }
+    pressTargets.set(target, tracker)
+  }
+  tracker.users++
+  return () => {
+    if (--tracker.users === 0) {
+      pressTargets.delete(target)
+      tracker.dispose()
+    }
+  }
+}
+
+function watchPress(target: HTMLElement) {
   const doc = target.ownerDocument
   const win = doc.defaultView ?? window
   let input: number | string | null = null
@@ -161,7 +190,13 @@ function trackPress(target: HTMLElement) {
     win.addEventListener("blur", cancel)
   }
   const onPointerDown = (e: PointerEvent) => {
-    if (e.isPrimary && e.button === 0 && !isDisabled(target)) down(e.pointerId)
+    if (
+      e.isPrimary &&
+      e.button === 0 &&
+      !isDisabled(target) &&
+      ownsInteraction(e, target)
+    )
+      down(e.pointerId)
   }
   const onPointerEnd = (e: PointerEvent) => {
     if (input !== e.pointerId) return
@@ -250,7 +285,13 @@ function trackRipple(
     window.removeEventListener("pointercancel", onPointerCancel, true)
   }
   const onPointerDown = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || isDisabled(target)) return
+    if (
+      !e.isPrimary ||
+      e.button !== 0 ||
+      isDisabled(target) ||
+      !ownsInteraction(e, target)
+    )
+      return
     if (pointerId !== null) onPointerCancel()
     pointerId = e.pointerId
     if (e.pointerType === "touch") {
@@ -299,7 +340,7 @@ function trackRipple(
     }
   }
   const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key === " ") {
+    if (e.key === " " && e.target === target) {
       window.removeEventListener("blur", onPointerCancel)
       end()
     }
@@ -308,6 +349,7 @@ function trackRipple(
     if (
       e.detail === 0 &&
       !isDisabled(target) &&
+      ownsInteraction(e, target) &&
       !press.hasAttribute("data-pressed")
     ) {
       start()

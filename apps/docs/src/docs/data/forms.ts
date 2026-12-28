@@ -13,7 +13,7 @@ export const forms: DocEntry[] = [
     spec: "https://m3.material.io/components/checkbox/overview",
     imports: [{ from: "checkbox", names: ["Checkbox"] }],
     notes: [
-      "Pair it with a Label. Use aria-invalid to show the error color and indeterminate for a partly-selected parent.",
+      "Pair it with a Label. Use indeterminate for a partly selected parent. Set aria-invalid to keep the error border visible through hover, focus and press.",
     ],
   },
   {
@@ -26,6 +26,9 @@ export const forms: DocEntry[] = [
       "Choose exactly one option from a set. The dot springs in when selected.",
     spec: "https://m3.material.io/components/radio-button/overview",
     imports: [{ from: "radio-group", names: ["RadioGroup", "RadioGroupItem"] }],
+    notes: [
+      "Set aria-invalid on each affected RadioGroupItem. Its ring keeps the error color during hover, focus and press.",
+    ],
   },
   {
     slug: "switch",
@@ -135,6 +138,7 @@ export const forms: DocEntry[] = [
     ],
     notes: [
       "Give Select an items array so SelectValue can show the label of the chosen value.",
+      "SelectTrigger uses its visible label as the accessible name by default. An aria-label or aria-labelledby on the trigger or the element returned by render takes precedence. Forward the supplied props and children to keep the label and supporting text connected.",
     ],
     props: [
       {

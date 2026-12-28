@@ -666,6 +666,25 @@ void test("changing storage keys loads the selected account without overwriting 
   )
 })
 
+void test("reset removes the saved theme even when the provider exits in the same click", async (t) => {
+  const { page, render } = await fixture(t)
+  await page.evaluate(() => {
+    localStorage.A = JSON.stringify({ source: { primary: "#aa2200" } })
+  })
+  for (const mode of ["memory", "persistent", "layout"]) {
+    await render("resetOnExit", mode)
+    const reset = page.getByText(
+      mode === "layout" ? "Edit then reset" : "Reset and switch"
+    )
+    await reset.click()
+    await reset.waitFor({ state: "detached" })
+    assert.equal(
+      await page.evaluate(() => localStorage.A != null),
+      mode === "memory"
+    )
+  }
+})
+
 for (const action of ["Save", "Reset"]) {
   void test(`${action} and switch in one click persists only the outgoing theme`, async (t) => {
     const { page, render } = await fixture(t)
@@ -907,6 +926,34 @@ const circularPress = (el) => [
   el.hasAttribute("data-press"),
   getComputedStyle(el, "::before").opacity,
 ]
+
+void test("invalid checkboxes and radios keep their error border during interaction", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("invalid")
+  await page.addStyleTag({ content: "* { transition: none !important }" })
+  const [error] = await roleColors(page, "error")
+  for (const role of ["checkbox", "radio"]) {
+    const checked = page.getByRole(role, { checked: true })
+    const control = page.getByRole(role, { checked: false })
+    assert.equal((await checked.evaluate(controlPaint))[1], error)
+    await control.hover()
+    assert.equal((await control.evaluate(controlPaint))[1], error)
+    await page.mouse.move(0, 0)
+    await page.keyboard.press("Tab")
+    await control.focus()
+    assert.ok(await control.evaluate((el) => el.matches(":focus-visible")))
+    assert.equal((await control.evaluate(controlPaint))[1], error)
+    await control.blur()
+    await control.dispatchEvent("pointerdown", {
+      isPrimary: true,
+      pointerId: 1,
+      button: 0,
+    })
+    assert.equal(await control.getAttribute("data-press"), "")
+    assert.equal((await control.evaluate(controlPaint))[1], error)
+    await control.dispatchEvent("pointercancel", { pointerId: 1 })
+  }
+})
 
 void test("disabled controls retain their roles and circular presses release on blur", async (t) => {
   const { page, render } = await fixture(t)
@@ -1440,6 +1487,37 @@ void test("generated press times are the first whole millisecond at 75% on each 
   }
 })
 
+void test("nested presses and click ripples stay on the innermost tracked control", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("nestedPress")
+  const card = page.locator("[data-slot=card]")
+  const outer = card.locator(
+    ":scope > [data-slot=ripple] .m3-ripple[data-pressed]"
+  )
+  for (const name of ["Save", "Quiet"]) {
+    const child = page.getByRole("button", { name })
+    await child.hover()
+    await page.mouse.down()
+    assert.equal(await child.getAttribute("data-press"), "")
+    assert.equal(await card.getAttribute("data-press"), null)
+    assert.equal(
+      await child.locator(".m3-ripple[data-pressed]").count(),
+      name === "Save" ? 1 : 0
+    )
+    assert.equal(await outer.count(), 0)
+    await page.mouse.up()
+    await child.press("Space")
+    await child.evaluate((el) => el.click())
+    assert.equal(await outer.count(), 0)
+  }
+  assert.equal(await page.title(), "cccccc")
+  await page.getByText("Surface").hover()
+  await page.mouse.down()
+  assert.equal(await card.getAttribute("data-press"), "")
+  assert.equal(await outer.count(), 1)
+  await page.mouse.up()
+})
+
 void test("quick releases keep 75% of corner and standard group travel without holding the press", async (t) => {
   const { page, render } = await fixture(t)
   for (const scheme of ["expressive", "standard"]) {
@@ -1447,8 +1525,11 @@ void test("quick releases keep 75% of corner and standard group travel without h
     const root = page.locator(`#root > [data-motion=${scheme}]`)
     await root.waitFor()
     await page.evaluate(() => document.fonts.ready)
-    for (const name of ["Send", "Star", "Play", "Left"]) {
-      const button = root.getByRole("button", { name, exact: true })
+    for (const name of ["Send", "Star", "Play", "Left", "Page"]) {
+      const button = root.getByRole(name === "Page" ? "link" : "button", {
+        name,
+        exact: true,
+      })
       const sample = await button.evaluate(async (el) => {
         const pointer = (type) =>
           el.dispatchEvent(
@@ -1978,6 +2059,68 @@ void test("sidebar concealment, responsive overrides and search re-entry", async
   assert.equal(await active(), null)
 })
 
+void test("select render callbacks can name the trigger or use the visible fallback", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("selectNames")
+  for (const name of ["Callback", "Fallback", "External"]) {
+    await page.getByRole("combobox", { name, exact: true }).waitFor()
+  }
+  const trigger = page.getByRole("combobox", { name: "Callback" })
+  assert.ok(await trigger.getAttribute("aria-describedby"))
+})
+
+void test("empty items accept HTML and keep numeric children", async (t) => {
+  const { page, render } = await fixture(t)
+  await render("emptyItems")
+  await page.locator("strong").waitFor()
+  assert.deepEqual(await page.locator("[data-slot=item]").allTextContents(), [
+    "Saved",
+    "0",
+  ])
+})
+
+void test("chip padding, action corners and removal hit areas mirror in RTL", async (t) => {
+  const { page, render } = await fixture(t)
+  for (const dir of ["ltr", "rtl"]) {
+    await render("chipDirection", dir)
+    const root = page.locator(`#root > [dir=${dir}]`)
+    await root.waitFor()
+    const layout = await root.evaluate((el) => {
+      // Switching direction transitions the physical padding on action chips.
+      for (const animation of el.getAnimations({ subtree: true }))
+        animation.finish()
+      const styles = Array.from(el.querySelectorAll("button"), (b) =>
+        getComputedStyle(b)
+      )
+      const remove = el.querySelectorAll("[data-slot=chip-trailing]")[1]
+      const box = remove.getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + box.height / 2
+      const hit = (offset) =>
+        remove.contains(document.elementFromPoint(x + offset, y))
+      return {
+        padding: styles
+          .slice(0, 3)
+          .map((s) => [s.paddingInlineStart, s.paddingInlineEnd]),
+        corners: styles
+          .slice(2, 4)
+          .map((s) => [s.borderStartStartRadius, s.borderStartEndRadius]),
+        hits: [hit(-24), hit(24)],
+      }
+    })
+    assert.deepEqual(layout.padding, [
+      ["8px", "16px"],
+      ["12px", "20px"],
+      ["8px", "4px"],
+    ])
+    assert.deepEqual(layout.corners, [
+      ["12px", "0px"],
+      ["0px", "12px"],
+    ])
+    assert.deepEqual(layout.hits, dir === "ltr" ? [true, false] : [false, true])
+  }
+})
+
 void test("select and tooltip descriptions, independent chip actions and toggle names", async (t) => {
   const { page, render } = await fixture(t)
   await render("labels")
@@ -2138,9 +2281,12 @@ void test("popup links, pagination, calendar dropdowns and app bar titles remain
   await next.and(page.locator(":focus")).waitFor()
   assert.equal(await next.getAttribute("data-variant"), "ghost")
   assert.equal(await next.getAttribute("data-size"), "icon")
+  await page.keyboard.press("Space")
+  assert.equal(new URL(page.url()).hash, "")
   await page.keyboard.down("Enter")
   assert.equal(await next.getAttribute("data-press"), "")
   await page.keyboard.up("Enter")
+  await page.waitForURL("**/#next")
   await page.keyboard.press("Tab")
   const active = page.getByRole("link", { name: "1", exact: true })
   assert.deepEqual(

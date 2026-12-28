@@ -85,12 +85,14 @@ function Item({
     (element?.type === "a" && element.props.href != null)
   const ownsChildren = element && "children" in element.props
   // Keep the child slot stable when press feedback is added or removed.
-  const content = (
-    <>
-      {actionable && <Ripple />}
-      {ownsChildren ? element.props.children : children}
-    </>
-  )
+  const body = ownsChildren ? element.props.children : children
+  const content =
+    !actionable && body == null ? undefined : (
+      <>
+        {actionable && <Ripple />}
+        {body}
+      </>
+    )
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(

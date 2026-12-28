@@ -158,7 +158,8 @@ import {
 import { useImageTheme } from "@/components/m3e/use-image-theme"
 import { DatePicker, DatePickerModal } from "@/components/m3e/date-picker"
 import { NavigationBar, NavigationBarItem } from "@/components/m3e/navigation"
-import { InputChip } from "@/components/m3e/chip"
+import { Card } from "@/components/m3e/card"
+import { Chip, FilterChip, InputChip } from "@/components/m3e/chip"
 import { Toggle } from "@/components/m3e/toggle"
 import {
   Tooltip,
@@ -209,6 +210,32 @@ export function Accounts() {
       <ThemeActions leave={() => setKey("B")} />
     </M3ThemeProvider>
   )
+}
+
+function ResetBeforeSave({ leave }: { leave: () => void }) {
+  const { theme, resetTheme, setSeedColor } = useM3Theme()
+  useLayoutEffect(() => {
+    if (theme.source.primary === "#112233") {
+      resetTheme()
+      leave()
+    }
+  }, [theme, resetTheme, leave])
+  return (
+    <button onClick={() => setSeedColor("#112233")}>Edit then reset</button>
+  )
+}
+
+function ResetOnExit({ mode }: { mode: string }) {
+  const [open, setOpen] = useState(true)
+  return open ? (
+    <M3ThemeProvider storageKey="A" persist={mode !== "memory"}>
+      {mode === "layout" ? (
+        <ResetBeforeSave leave={() => setOpen(false)} />
+      ) : (
+        <ThemeActions leave={() => setOpen(false)} />
+      )}
+    </M3ThemeProvider>
+  ) : null
 }
 
 export function Theme() {
@@ -479,6 +506,68 @@ const series = [
 ]
 
 const cases = (value: string) => ({
+  resetOnExit: <ResetOnExit key={value} mode={value} />,
+  nestedPress: (
+    <Card interactive onClick={() => (document.title += "c")}>
+      <span>Surface</span>
+      <Button>
+        <span>Save</span>
+      </Button>
+      <Button disableRipple>Quiet</Button>
+    </Card>
+  ),
+  invalid: (
+    <div className="grid gap-10 p-10">
+      <Checkbox aria-invalid />
+      <Checkbox aria-invalid defaultChecked />
+      <RadioGroup defaultValue="b" className="flex gap-10">
+        <RadioGroupItem aria-invalid value="a" />
+        <RadioGroupItem aria-invalid value="b" />
+      </RadioGroup>
+    </div>
+  ),
+  chipDirection: (
+    <div dir={value} className="flex flex-col items-start gap-10 p-10">
+      <Chip icon={<span>+</span>}>Add</Chip>
+      <FilterChip size="md" icon={<span>+</span>}>
+        Filter
+      </FilterChip>
+      <InputChip icon={<span>+</span>} onClick={() => {}} onRemove={() => {}}>
+        Both
+      </InputChip>
+      <InputChip onRemove={() => {}}>Remove only</InputChip>
+    </div>
+  ),
+  selectNames: (
+    <>
+      <span id="external">External</span>
+      <Select>
+        <SelectTrigger
+          label="Visible"
+          supporting="Hint"
+          render={(props) => <button {...props} aria-label="Callback" />}
+        />
+      </Select>
+      <Select>
+        <SelectTrigger
+          label="Fallback"
+          render={(props) => <button {...props} />}
+        />
+      </Select>
+      <Select>
+        <SelectTrigger
+          label="Visible"
+          render={(props) => <button {...props} aria-labelledby="external" />}
+        />
+      </Select>
+    </>
+  ),
+  emptyItems: (
+    <>
+      <Item dangerouslySetInnerHTML={{ __html: "<strong>Saved</strong>" }} />
+      <Item>{0}</Item>
+    </>
+  ),
   pageActions: (
     <>
       <button>Before</button>
@@ -1009,6 +1098,7 @@ const cases = (value: string) => ({
   pressShapes: (
     <div key={value} data-motion={value}>
       <Button>Send</Button>
+      <PaginationLink href="#page">Page</PaginationLink>
       <Button disableRipple>Quiet</Button>
       <Toggle>Star</Toggle>
       <ButtonGroup variant="standard">

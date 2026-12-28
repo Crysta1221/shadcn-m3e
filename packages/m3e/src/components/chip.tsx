@@ -17,7 +17,7 @@ import { cn } from "@/lib/m3e/cn"
  *   People input chips stay fully rounded in both states.
  */
 const chipVariants = cva(
-  "group/chip state-layer relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm px-4 text-label-large whitespace-nowrap text-on-surface-variant focus-ring transition-shape outline-none select-none disabled:pointer-events-none disabled:opacity-38 has-data-[slot=chip-leading]:pl-2 has-data-[slot=chip-trailing]:pr-2 [&_[data-slot=chip-leading]]:text-primary [&>*:not([data-slot=ripple])]:relative",
+  "group/chip state-layer relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm px-4 text-label-large whitespace-nowrap text-on-surface-variant focus-ring transition-shape outline-none select-none disabled:pointer-events-none disabled:opacity-38 has-data-[slot=chip-leading]:ps-2 has-data-[slot=chip-trailing]:pe-2 [&_[data-slot=chip-leading]]:text-primary [&>*:not([data-slot=ripple])]:relative",
   {
     variants: {
       variant: {
@@ -26,8 +26,8 @@ const chipVariants = cva(
       },
       size: {
         default: "my-2 [--chip-radius:16px]",
-        md: "my-1 h-10 px-5 [--chip-radius:20px] has-data-[slot=chip-leading]:pl-3 has-data-[slot=chip-trailing]:pr-3",
-        lg: "h-14 px-6 text-title-medium [--chip-radius:28px] has-data-[slot=chip-leading]:pl-4 has-data-[slot=chip-trailing]:pr-4",
+        md: "my-1 h-10 px-5 [--chip-radius:20px] has-data-[slot=chip-leading]:ps-3 has-data-[slot=chip-trailing]:pe-3",
+        lg: "h-14 px-6 text-title-medium [--chip-radius:28px] has-data-[slot=chip-leading]:ps-4 has-data-[slot=chip-trailing]:pe-4",
       },
     },
     defaultVariants: { variant: "flat", size: "default" },
@@ -195,8 +195,8 @@ function InputChip({
           onClick={onClick}
           className={cn(
             "state-layer m3-touch-target inline-flex h-full min-w-11 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[inherit] px-4 focus-ring after:w-full",
-            icon && "pl-2",
-            onRemove && "rounded-r-none pr-1"
+            icon && "ps-2",
+            onRemove && "rounded-e-none pe-1"
           )}
         >
           <Ripple />
@@ -220,8 +220,8 @@ function InputChip({
           className={cn(
             "state-layer m3-touch-target relative inline-grid cursor-pointer place-items-center focus-ring",
             onClick
-              ? "h-full w-11 rounded-[inherit] rounded-l-none after:w-full"
-              : "-mr-0.5 size-6 rounded-full after:left-[calc(50%-6px)]"
+              ? "h-full w-11 rounded-[inherit] rounded-s-none after:w-full"
+              : "-me-0.5 size-6 rounded-full after:left-[calc(50%-6px)] rtl:after:left-[calc(50%+6px)]"
           )}
         >
           <Ripple />

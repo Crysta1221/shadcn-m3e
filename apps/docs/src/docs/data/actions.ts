@@ -309,6 +309,7 @@ export const actions: DocEntry[] = [
     imports: [{ from: "chip", names: ["Chip", "FilterChip", "InputChip"] }],
     notes: [
       "Give InputChip both onClick and onRemove for two separate buttons. Tab moves from the main action to the remove button. Removing the chip never triggers the main action.",
+      "Chips follow the surrounding text direction. In RTL, the leading icon moves to the right and the remove action and its touch target move to the left.",
       "Use removeLabel to name the value being removed. Delete and Backspace work while the remove button has focus.",
     ],
     props: [
@@ -376,6 +377,7 @@ export const actions: DocEntry[] = [
     notes: [
       "Place Ripple directly inside a button or link. Apply state-layer and focus-ring to the control. The ripple follows its corners and uses currentColor unless you set --ripple-color.",
       "Style the control with data-press while the pointer or activation key is down. A quick release clears the state while the ripple finishes.",
+      "When controls with Ripple are nested, the innermost control owns the feedback even if its animation is disabled. Click handlers still receive bubbling events.",
     ],
     props: [
       {

@@ -103,6 +103,7 @@ function PaginationLink({
       data-active={isActive}
       data-variant={variant}
       data-size={size}
+      data-shape="round"
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >

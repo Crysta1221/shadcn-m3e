@@ -74,3 +74,9 @@ The ripple attaches to its parent, so the parent needs `position: relative` and 
   …
 </Card>
 ```
+
+If the card contains a `Button`, pressing the button gives feedback only on
+the button. With `disableRipple`, its corners still change and the card stays
+quiet. Pressing plain text or an icon on the card gives feedback on the card.
+This applies to controls that track presses through `Ripple`. Events still
+bubble, so handle the card's click separately if the two actions differ.

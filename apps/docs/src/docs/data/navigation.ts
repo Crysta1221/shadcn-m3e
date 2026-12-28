@@ -279,6 +279,7 @@ export const navigation: DocEntry[] = [
     ],
     notes: [
       "Pass href for a native link. For client-side pagination, omit href and pass onClick. The action behaves like a button and supports Enter and Space.",
+      "Both forms use the same corner motion as Button on a quick press. Space activates only the button form.",
       "Set isActive on the current page and aria-disabled on unavailable actions. The same options work on PaginationPrevious and PaginationNext.",
     ],
     props: [

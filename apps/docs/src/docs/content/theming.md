@@ -145,6 +145,13 @@ updateTheme({ motion: "standard", shapeScale: 0.6 })
 
 The scheme is written before the first paint, so a saved theme never flashes the baseline colors.
 
+With persistence enabled, `resetTheme()` immediately clears the active storage
+key, even if the same action closes the provider. A callback from a previous
+account cannot reset the current one. Changes from `updateTheme()` and
+`setSeedColor()` are saved after React commits the edit. Keep the provider
+mounted through that commit when saving changes. If storage is blocked, the
+theme still changes in memory.
+
 `ColorModeProvider`:
 
 | Prop                        | Default        |                                                      |
